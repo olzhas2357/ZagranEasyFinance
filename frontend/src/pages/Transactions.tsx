@@ -9,7 +9,7 @@ function fmt(n: number) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
 }
 
-const CATEGORIES = ['Sales', 'Services', 'Office', 'Rent', 'Utilities', 'Salary', 'Equipment', 'Marketing', 'Transport', 'Taxes', 'Other']
+const CATEGORIES = ['Продажи', 'Услуги', 'Офис', 'Аренда', 'Коммунальные услуги', 'Зарплата', 'Оборудование', 'Маркетинг', 'Транспорт', 'Налоги', 'Прочее']
 
 interface TxFormData {
   amount: string
@@ -22,7 +22,7 @@ interface TxFormData {
 const emptyForm: TxFormData = {
   amount: '',
   type: 'expense',
-  category: 'Other',
+  category: 'Прочее',
   description: '',
   date: new Date().toISOString().slice(0, 10),
 }
@@ -34,6 +34,12 @@ export default function Transactions() {
   const [showModal, setShowModal] = useState(false)
   const [editTx, setEditTx] = useState<Transaction | null>(null)
   const [form, setForm] = useState<TxFormData>(emptyForm)
+
+  const refreshDashboard = () => {
+    qc.invalidateQueries({ queryKey: ['summary'] })
+    qc.invalidateQueries({ queryKey: ['breakdown'] })
+    qc.invalidateQueries({ queryKey: ['cashflow'] })
+  }
 
   const { data, isLoading } = useQuery({
     queryKey: ['transactions', page, filter],
@@ -48,7 +54,7 @@ export default function Transactions() {
       description: d.description,
       date: d.date,
     }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['transactions'] }); closeModal() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['transactions'] }); refreshDashboard(); closeModal() },
   })
 
   const updateMutation = useMutation({
@@ -59,12 +65,12 @@ export default function Transactions() {
       description: d.description,
       date: d.date,
     }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['transactions'] }); closeModal() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['transactions'] }); refreshDashboard(); closeModal() },
   })
 
   const deleteMutation = useMutation({
     mutationFn: transactionsApi.delete,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['transactions'] }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['transactions'] }); refreshDashboard() },
   })
 
   const openCreate = () => { setEditTx(null); setForm(emptyForm); setShowModal(true) }
@@ -99,14 +105,14 @@ export default function Transactions() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Transactions</h1>
-          <p className="text-slate-400 text-sm mt-1">{total} total records</p>
+          <h1 className="text-2xl font-bold">Операции</h1>
+          <p className="text-slate-400 text-sm mt-1">Всего записей: {total}</p>
         </div>
         <button
           onClick={openCreate}
           className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg text-sm font-medium transition-colors"
         >
-          <Plus size={16} /> Add Transaction
+          <Plus size={16} /> Добавить операцию
         </button>
       </div>
 
@@ -117,9 +123,9 @@ export default function Transactions() {
           onChange={e => setFilter(f => ({ ...f, type: e.target.value }))}
           className="px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-200"
         >
-          <option value="">All Types</option>
-          <option value="income">Income</option>
-          <option value="expense">Expense</option>
+          <option value="">Все типы</option>
+          <option value="income">Доход</option>
+          <option value="expense">Расход</option>
         </select>
 
         <select
@@ -127,7 +133,7 @@ export default function Transactions() {
           onChange={e => setFilter(f => ({ ...f, category: e.target.value }))}
           className="px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-200"
         >
-          <option value="">All Categories</option>
+          <option value="">Все категории</option>
           {CATEGORIES.map(c => <option key={c}>{c}</option>)}
         </select>
 
@@ -149,7 +155,7 @@ export default function Transactions() {
           onClick={() => setFilter({ type: '', category: '', date_from: '', date_to: '' })}
           className="px-3 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-sm text-slate-400 transition-colors"
         >
-          Reset
+          Сбросить
         </button>
       </div>
 
@@ -161,27 +167,27 @@ export default function Transactions() {
           </div>
         ) : transactions.length === 0 ? (
           <div className="text-center py-16 text-slate-500">
-            <p className="text-lg">No transactions yet</p>
-            <p className="text-sm mt-1">Add your first income or expense</p>
+            <p className="text-lg">Операций пока нет</p>
+            <p className="text-sm mt-1">Добавьте первый доход или расход</p>
           </div>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-800 text-slate-400 text-xs uppercase tracking-wide">
-                <th className="px-6 py-3 text-left">Date</th>
-                <th className="px-6 py-3 text-left">Description</th>
-                <th className="px-6 py-3 text-left">Category</th>
-                <th className="px-6 py-3 text-left">Type</th>
-                <th className="px-6 py-3 text-right">Amount</th>
-                <th className="px-6 py-3 text-left">Source</th>
-                <th className="px-6 py-3 text-right">Actions</th>
+                <th className="px-6 py-3 text-left">Дата</th>
+                <th className="px-6 py-3 text-left">Описание</th>
+                <th className="px-6 py-3 text-left">Категория</th>
+                <th className="px-6 py-3 text-left">Тип</th>
+                <th className="px-6 py-3 text-right">Сумма</th>
+                <th className="px-6 py-3 text-left">Источник</th>
+                <th className="px-6 py-3 text-right">Действия</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/50">
               {transactions.map(tx => (
                 <tr key={tx.id} className="hover:bg-slate-800/30 transition-colors">
                   <td className="px-6 py-3.5 text-slate-400">
-                    {format(new Date(tx.date), 'MMM d, yyyy')}
+                    {format(new Date(tx.date), 'dd.MM.yyyy')}
                   </td>
                   <td className="px-6 py-3.5 text-slate-200 max-w-xs truncate">{tx.description}</td>
                   <td className="px-6 py-3.5">
@@ -193,7 +199,7 @@ export default function Transactions() {
                         ? 'bg-emerald-500/20 text-emerald-300'
                         : 'bg-rose-500/20 text-rose-300'
                     }`}>
-                      {tx.type}
+                      {tx.type === 'income' ? 'Доход' : 'Расход'}
                     </span>
                   </td>
                   <td className={`px-6 py-3.5 text-right font-medium ${
@@ -201,7 +207,7 @@ export default function Transactions() {
                   }`}>
                     {tx.type === 'income' ? '+' : '-'}{fmt(tx.amount)}
                   </td>
-                  <td className="px-6 py-3.5 text-slate-500 capitalize text-xs">{tx.source}</td>
+                  <td className="px-6 py-3.5 text-slate-500 text-xs">Вручную</td>
                   <td className="px-6 py-3.5">
                     <div className="flex items-center justify-end gap-2">
                       <button
@@ -235,7 +241,7 @@ export default function Transactions() {
           >
             <ChevronLeft size={16} />
           </button>
-          <span className="text-sm text-slate-400">Page {page} of {totalPages}</span>
+          <span className="text-sm text-slate-400">Страница {page} из {totalPages}</span>
           <button
             onClick={() => setPage(p => Math.min(totalPages, p + 1))}
             disabled={page === totalPages}
@@ -250,11 +256,11 @@ export default function Transactions() {
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div className="w-full max-w-md card shadow-2xl">
-            <h2 className="text-lg font-semibold mb-4">{editTx ? 'Edit Transaction' : 'Add Transaction'}</h2>
+            <h2 className="text-lg font-semibold mb-4">{editTx ? 'Изменить операцию' : 'Добавить операцию'}</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Amount</label>
+                  <label className="block text-xs text-slate-400 mb-1">Сумма</label>
                   <input
                     type="number"
                     step="0.01"
@@ -266,20 +272,20 @@ export default function Transactions() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Type</label>
+                  <label className="block text-xs text-slate-400 mb-1">Тип</label>
                   <select
                     value={form.type}
                     onChange={e => setForm(f => ({ ...f, type: e.target.value as any }))}
                     className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm"
                   >
-                    <option value="expense">Expense</option>
-                    <option value="income">Income</option>
+                    <option value="expense">Расход</option>
+                    <option value="income">Доход</option>
                   </select>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs text-slate-400 mb-1">Description</label>
+                <label className="block text-xs text-slate-400 mb-1">Описание</label>
                 <input
                   type="text"
                   required
@@ -292,7 +298,7 @@ export default function Transactions() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Category</label>
+                  <label className="block text-xs text-slate-400 mb-1">Категория</label>
                   <select
                     value={form.category}
                     onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
@@ -302,7 +308,7 @@ export default function Transactions() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs text-slate-400 mb-1">Date</label>
+                  <label className="block text-xs text-slate-400 mb-1">Дата</label>
                   <input
                     type="date"
                     required
@@ -319,7 +325,7 @@ export default function Transactions() {
                   onClick={closeModal}
                   className="flex-1 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm transition-colors"
                 >
-                  Cancel
+                  Отмена
                 </button>
                 <button
                   type="submit"
@@ -329,7 +335,7 @@ export default function Transactions() {
                   {(createMutation.isPending || updateMutation.isPending) && (
                     <Loader2 size={14} className="animate-spin" />
                   )}
-                  {editTx ? 'Update' : 'Add'}
+                  {editTx ? 'Сохранить' : 'Добавить'}
                 </button>
               </div>
             </form>

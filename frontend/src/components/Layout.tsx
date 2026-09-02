@@ -9,8 +9,8 @@ import {
 } from 'lucide-react'
 
 const NAV = [
-  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/transactions', icon: ArrowLeftRight, label: 'Transactions' },
+  { to: '/dashboard', icon: LayoutDashboard, label: 'Обзор' },
+  { to: '/transactions', icon: ArrowLeftRight, label: 'Операции' },
 ]
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -57,7 +57,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-all"
           >
             <LogOut size={18} />
-            Sign out
+            Выйти
           </button>
         </div>
       </aside>

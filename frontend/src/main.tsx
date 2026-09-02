@@ -9,4 +9,3 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
-console.info('[frontend] main mounted')

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { authApi } from '../api/auth'
 import { useAuth } from '../context/AuthContext'
 import { Zap, Loader2 } from 'lucide-react'
@@ -19,9 +19,9 @@ export default function Login() {
     try {
       const res = await authApi.login({ identifier, password })
       login(res.data.access_token)
-      navigate('/dashboard')
+      navigate('/transactions')
     } catch (err: any) {
-      setError(err.response?.data || 'Invalid credentials')
+      setError(err.response?.data || 'Неверный логин или пароль')
     } finally {
       setLoading(false)
     }
@@ -40,8 +40,8 @@ export default function Login() {
         </div>
 
         <div className="card">
-          <h1 className="text-xl font-semibold mb-1">Welcome back</h1>
-          <p className="text-sm text-slate-400 mb-6">Sign in to your account</p>
+          <h1 className="text-xl font-semibold mb-1">С возвращением</h1>
+          <p className="text-sm text-slate-400 mb-6">Войдите в свой аккаунт</p>
 
           {error && (
             <div className="mb-4 p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 text-sm">
@@ -52,7 +52,7 @@ export default function Login() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-slate-300 mb-1.5">
-                Email or Phone
+                Email или телефон
               </label>
               <input
                 type="text"
@@ -66,7 +66,7 @@ export default function Login() {
 
             <div>
               <label className="block text-sm font-medium text-slate-300 mb-1.5">
-                Password
+                Пароль
               </label>
               <input
                 type="password"
@@ -84,16 +84,10 @@ export default function Login() {
               className="w-full py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 rounded-lg text-sm font-semibold transition-colors flex items-center justify-center gap-2"
             >
               {loading && <Loader2 size={16} className="animate-spin" />}
-              Sign in
+              Войти
             </button>
           </form>
 
-          <p className="text-center text-sm text-slate-400 mt-4">
-            Don't have an account?{' '}
-            <Link to="/register" className="text-blue-400 hover:text-blue-300">
-              Register
-            </Link>
-          </p>
         </div>
       </div>
     </div>
