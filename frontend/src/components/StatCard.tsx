@@ -5,17 +5,16 @@ interface StatCardProps {
   value: string | number
   icon: LucideIcon
   trend?: number
-  color?: 'green' | 'red' | 'blue' | 'purple'
+  color?: 'green' | 'red' | 'blue'
 }
 
 const colorMap = {
   green: 'text-emerald-400 bg-emerald-400/10',
   red: 'text-rose-400 bg-rose-400/10',
   blue: 'text-blue-400 bg-blue-400/10',
-  purple: 'text-violet-400 bg-violet-400/10',
 }
 
-export default function StatCard({ label, value, icon: Icon, trend, color = 'purple' }: StatCardProps) {
+export default function StatCard({ label, value, icon: Icon, trend, color = 'blue' }: StatCardProps) {
   const colors = colorMap[color]
   return (
     <div className="card">

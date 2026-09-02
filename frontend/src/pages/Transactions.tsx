@@ -104,7 +104,7 @@ export default function Transactions() {
         </div>
         <button
           onClick={openCreate}
-          className="flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-500 rounded-lg text-sm font-medium transition-colors"
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg text-sm font-medium transition-colors"
         >
           <Plus size={16} /> Add Transaction
         </button>
@@ -157,7 +157,7 @@ export default function Transactions() {
       <div className="card p-0 overflow-hidden">
         {isLoading ? (
           <div className="flex items-center justify-center h-40">
-            <Loader2 className="animate-spin text-violet-400" />
+            <Loader2 className="animate-spin text-blue-400" />
           </div>
         ) : transactions.length === 0 ? (
           <div className="text-center py-16 text-slate-500">
@@ -261,7 +261,7 @@ export default function Transactions() {
                     required
                     value={form.amount}
                     onChange={e => setForm(f => ({ ...f, amount: e.target.value }))}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm focus:outline-none focus:border-violet-500"
+                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm focus:outline-none focus:border-blue-500"
                     placeholder="0.00"
                   />
                 </div>
@@ -285,7 +285,7 @@ export default function Transactions() {
                   required
                   value={form.description}
                   onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm focus:outline-none focus:border-violet-500"
+                    className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm focus:outline-none focus:border-blue-500"
                   placeholder="e.g. Office rent for March"
                 />
               </div>
@@ -324,7 +324,7 @@ export default function Transactions() {
                 <button
                   type="submit"
                   disabled={createMutation.isPending || updateMutation.isPending}
-                  className="flex-1 py-2 bg-violet-600 hover:bg-violet-500 disabled:opacity-50 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
+                  className="flex-1 py-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 rounded-lg text-sm font-medium transition-colors flex items-center justify-center gap-2"
                 >
                   {(createMutation.isPending || updateMutation.isPending) && (
                     <Loader2 size={14} className="animate-spin" />

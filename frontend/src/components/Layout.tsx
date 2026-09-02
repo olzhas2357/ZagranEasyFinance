@@ -23,10 +23,10 @@ export default function Layout({ children }: { children: ReactNode }) {
       {/* Sidebar */}
       <aside className="w-60 flex-shrink-0 bg-slate-900 border-r border-slate-800 flex flex-col">
         <div className="px-6 py-5 flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-cyan-600 flex items-center justify-center">
             <Zap size={16} className="text-white" />
           </div>
-          <span className="text-lg font-bold bg-gradient-to-r from-violet-400 to-indigo-400 bg-clip-text text-transparent">
+          <span className="text-lg font-bold bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
             FinSight
           </span>
         </div>
@@ -40,7 +40,7 @@ export default function Layout({ children }: { children: ReactNode }) {
                 to={to}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
                   active
-                    ? 'bg-violet-600/20 text-violet-300 border border-violet-500/20'
+                    ? 'bg-blue-600/20 text-blue-300 border border-blue-500/20'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
                 }`}
               >

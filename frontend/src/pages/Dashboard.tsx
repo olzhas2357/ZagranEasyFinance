@@ -7,7 +7,7 @@ import {
   PieChart, Pie, Cell, AreaChart, Area, Legend,
 } from 'recharts'
 
-const PIE_COLORS = ['#7c3aed', '#2563eb', '#0891b2', '#059669', '#d97706', '#dc2626', '#db2777', '#6366f1']
+const PIE_COLORS = ['#2563eb', '#0891b2', '#059669', '#d97706', '#dc2626', '#db2777', '#6366f1', '#0ea5e9']
 
 function fmt(n: number) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)
@@ -31,13 +31,6 @@ export default function Dashboard() {
     queryFn: () => dashboardApi.cashflow({ granularity: 'week' }).then(r => r.data),
     retry: 0,
   })
-
-  // Debug: log state
-  console.log('[Dashboard] loading:', { summaryLoading, breakdownLoading, cashflowLoading })
-  console.log('[Dashboard] data:', { summary, breakdown, cashflow })
-  if (summaryError) console.error('[Dashboard] summary error:', summaryError)
-  if (breakdownError) console.error('[Dashboard] breakdown error:', breakdownError)
-  if (cashflowError) console.error('[Dashboard] cashflow error:', cashflowError)
 
   // Show loading state
   if (summaryLoading || breakdownLoading || cashflowLoading) {
@@ -93,7 +86,7 @@ export default function Dashboard() {
           label="Net Profit"
           value={fmt(summary?.profit ?? 0)}
           icon={DollarSign}
-          color={(summary?.profit ?? 0) >= 0 ? 'purple' : 'red'}
+          color={(summary?.profit ?? 0) >= 0 ? 'blue' : 'red'}
         />
         <StatCard
           label="Period"
@@ -206,7 +199,7 @@ export default function Dashboard() {
                     contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: 8 }}
                     formatter={(v) => [fmt(v as number), 'Amount']}
                   />
-                  <Bar dataKey="amount" fill="#7c3aed" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="amount" fill="#2563eb" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         )}

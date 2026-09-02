@@ -8,7 +8,7 @@ export interface Transaction {
   category: string
   description: string
   date: string
-  source: 'manual' | 'excel' | 'receipt'
+  source: 'manual'
   created_at: string
 }
 

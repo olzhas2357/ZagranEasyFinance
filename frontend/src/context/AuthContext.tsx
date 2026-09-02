@@ -29,11 +29,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then(() => {
         setIsAuthenticated(true)
       })
-      .catch((err) => {
+      .catch(() => {
         // only clear token on explicit failure
         localStorage.removeItem('token')
         setIsAuthenticated(false)
-        console.debug('[Auth] token validation failed:', err?.response?.status || err)
       })
       .finally(() => setIsLoading(false))
   }, [])
