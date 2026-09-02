@@ -36,7 +36,7 @@ func (r *Repository) Summary(ctx context.Context, userID int) (Summary, error) {
 	var result Summary
 	err := r.db.QueryRow(ctx, `SELECT COALESCE(SUM(amount) FILTER (WHERE type='income'),0), COALESCE(SUM(amount) FILTER (WHERE type='expense'),0) FROM transactions WHERE user_id=$1`, userID).Scan(&result.TotalIncome, &result.TotalExpenses)
 	result.Profit = result.TotalIncome - result.TotalExpenses
-	result.Period = "All time"
+	result.Period = "За всё время"
 	return result, err
 }
 
