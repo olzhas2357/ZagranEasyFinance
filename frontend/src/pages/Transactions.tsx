@@ -9,7 +9,7 @@ function fmt(n: number) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
 }
 
-const CATEGORIES = ['Food', 'Rent', 'Utilities', 'Salary', 'Equipment', 'Marketing', 'Transport', 'Finance', 'Other']
+const CATEGORIES = ['Sales', 'Services', 'Office', 'Rent', 'Utilities', 'Salary', 'Equipment', 'Marketing', 'Transport', 'Taxes', 'Other']
 
 interface TxFormData {
   amount: string
@@ -162,7 +162,7 @@ export default function Transactions() {
         ) : transactions.length === 0 ? (
           <div className="text-center py-16 text-slate-500">
             <p className="text-lg">No transactions yet</p>
-            <p className="text-sm mt-1">Add your first transaction or upload an Excel file</p>
+            <p className="text-sm mt-1">Add your first income or expense</p>
           </div>
         ) : (
           <table className="w-full text-sm">

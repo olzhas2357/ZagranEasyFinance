@@ -6,10 +6,6 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
 import Transactions from './pages/Transactions'
-import Upload from './pages/Upload'
-import Forecast from './pages/Forecast'
-import Tax from './pages/Tax'
-import Chat from './pages/Chat'
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -20,7 +16,14 @@ const queryClient = new QueryClient({
 })
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, isLoading } = useAuth()
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-slate-400">Checking authentication...</div>
+      </div>
+    )
+  }
   if (!isAuthenticated) return <Navigate to="/login" replace />
   return <Layout>{children}</Layout>
 }
@@ -33,10 +36,6 @@ function AppRoutes() {
       <Route path="/register" element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <Register />} />
       <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
       <Route path="/transactions" element={<ProtectedRoute><Transactions /></ProtectedRoute>} />
-      <Route path="/upload" element={<ProtectedRoute><Upload /></ProtectedRoute>} />
-      <Route path="/forecast" element={<ProtectedRoute><Forecast /></ProtectedRoute>} />
-      <Route path="/tax" element={<ProtectedRoute><Tax /></ProtectedRoute>} />
-      <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   )

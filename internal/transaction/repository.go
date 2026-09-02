@@ -27,15 +27,6 @@ func (r *Repository) Create(ctx context.Context, t *Transaction) error {
 	).Scan(&t.ID, &t.CreatedAt)
 }
 
-func (r *Repository) BulkCreate(ctx context.Context, txs []Transaction) error {
-	for i := range txs {
-		if err := r.Create(ctx, &txs[i]); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 func (r *Repository) List(ctx context.Context, f Filter) ([]Transaction, int, error) {
 	args := []interface{}{f.UserID}
 	conditions := []string{"user_id = $1"}

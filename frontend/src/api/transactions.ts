@@ -42,21 +42,4 @@ export const transactionsApi = {
   delete: (id: number) =>
     api.delete(`/transactions/${id}`),
 
-  uploadExcel: (file: File) => {
-    const form = new FormData()
-    form.append('file', file)
-    return api.post<{ imported: number; data: Transaction[] }>(
-      '/transactions/upload/excel',
-      form,
-      { headers: { 'Content-Type': 'multipart/form-data' } }
-    )
-  },
-
-  uploadReceipt: (file: File) => {
-    const form = new FormData()
-    form.append('file', file)
-    return api.post('/ml/ocr', form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    })
-  },
 }

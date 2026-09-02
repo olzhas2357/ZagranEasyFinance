@@ -4,10 +4,6 @@ import { useAuth } from '../context/AuthContext'
 import {
   LayoutDashboard,
   ArrowLeftRight,
-  Upload,
-  TrendingUp,
-  Calculator,
-  MessageSquare,
   LogOut,
   Zap,
 } from 'lucide-react'
@@ -15,10 +11,6 @@ import {
 const NAV = [
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/transactions', icon: ArrowLeftRight, label: 'Transactions' },
-  { to: '/upload', icon: Upload, label: 'Upload' },
-  { to: '/forecast', icon: TrendingUp, label: 'Forecast' },
-  { to: '/tax', icon: Calculator, label: 'Tax' },
-  { to: '/chat', icon: MessageSquare, label: 'AI Advisor' },
 ]
 
 export default function Layout({ children }: { children: ReactNode }) {

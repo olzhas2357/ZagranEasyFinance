@@ -8,8 +8,6 @@ import (
 	"github.com/Dominic-Talgatto/go-project/internal/dashboard"
 	appdb "github.com/Dominic-Talgatto/go-project/internal/db"
 	"github.com/Dominic-Talgatto/go-project/internal/middleware"
-	"github.com/Dominic-Talgatto/go-project/internal/mlproxy"
-	"github.com/Dominic-Talgatto/go-project/internal/tax"
 	"github.com/Dominic-Talgatto/go-project/internal/transaction"
 	"github.com/Dominic-Talgatto/go-project/internal/user"
 	"github.com/go-chi/chi/v5"
@@ -20,7 +18,7 @@ import (
 func main() {
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
-		dbURL = "postgres://postgres:2357@localhost:5432/mydb?sslmode=disable"
+		dbURL = "postgres://olzhas:2357@localhost:5432/mydb?sslmode=disable"
 	}
 
 	db := appdb.NewPool(dbURL)
@@ -30,19 +28,15 @@ func main() {
 	userRepo := user.NewRepository(db)
 	txRepo := transaction.NewRepository(db)
 	dashRepo := dashboard.NewRepository(db)
-	taxRepo := tax.NewRepository(db)
 
 	// Services
 	userService := user.NewService(userRepo)
 	txService := transaction.NewService(txRepo)
-	taxService := tax.NewService(taxRepo)
 
 	// Handlers
 	userHandler := user.NewHandler(userService)
 	txHandler := transaction.NewHandler(txService)
 	dashHandler := dashboard.NewHandler(dashRepo)
-	taxHandler := tax.NewHandler(taxService)
-	mlHandler := mlproxy.NewHandler(db)
 
 	r := chi.NewRouter()
 	r.Use(chiMiddleware.Logger)
@@ -70,23 +64,12 @@ func main() {
 		r.Get("/api/transactions/{id}", txHandler.GetByID)
 		r.Patch("/api/transactions/{id}", txHandler.Update)
 		r.Delete("/api/transactions/{id}", txHandler.Delete)
-		r.Post("/api/transactions/upload/excel", txHandler.UploadExcel)
 
 		// Dashboard
 		r.Get("/api/dashboard/summary", dashHandler.Summary)
 		r.Get("/api/dashboard/breakdown", dashHandler.Breakdown)
 		r.Get("/api/dashboard/cashflow", dashHandler.CashFlow)
 
-		// Tax
-		r.Get("/api/tax/settings", taxHandler.GetSettings)
-		r.Put("/api/tax/settings", taxHandler.SaveSettings)
-		r.Get("/api/tax/estimate", taxHandler.Estimate)
-
-		// ML / AI
-		r.Post("/api/ml/classify", mlHandler.Classify)
-		r.Get("/api/ml/forecast", mlHandler.Forecast)
-		r.Post("/api/ml/ocr", mlHandler.OCR)
-		r.Post("/api/chat", mlHandler.Chat)
 	})
 
 	port := os.Getenv("PORT")

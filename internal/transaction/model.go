@@ -9,9 +9,7 @@ const (
 	TypeIncome  Type = "income"
 	TypeExpense Type = "expense"
 
-	SourceManual  Source = "manual"
-	SourceExcel   Source = "excel"
-	SourceReceipt Source = "receipt"
+	SourceManual Source = "manual"
 )
 
 type Transaction struct {
@@ -43,11 +41,11 @@ type UpdateRequest struct {
 }
 
 type Filter struct {
-	UserID    int
-	Type      string
-	Category  string
-	DateFrom  string
-	DateTo    string
-	Page      int
-	PageSize  int
+	UserID   int
+	Type     string
+	Category string
+	DateFrom string
+	DateTo   string
+	Page     int
+	PageSize int
 }

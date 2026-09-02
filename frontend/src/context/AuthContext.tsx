@@ -15,16 +15,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // A background /me call silently revokes it if the token is expired/invalid.
   const hasToken = !!localStorage.getItem('token')
   const [isAuthenticated, setIsAuthenticated] = useState(hasToken)
-  const isLoading = false
+  const [isLoading, setIsLoading] = useState(hasToken)
 
   useEffect(() => {
     const token = localStorage.getItem('token')
-    if (!token) return
+    if (!token) {
+      setIsLoading(false)
+      return
+    }
 
-    authApi.me().catch(() => {
-      localStorage.removeItem('token')
-      setIsAuthenticated(false)
-    })
+    // Verify token in background; keep optimistic auth state until check completes
+    authApi.me()
+      .then(() => {
+        setIsAuthenticated(true)
+      })
+      .catch((err) => {
+        // only clear token on explicit failure
+        localStorage.removeItem('token')
+        setIsAuthenticated(false)
+        console.debug('[Auth] token validation failed:', err?.response?.status || err)
+      })
+      .finally(() => setIsLoading(false))
   }, [])
 
   const login = (token: string) => {

@@ -36,8 +36,4 @@ export const dashboardApi = {
   cashflow: (params?: DateRangeParams & { granularity?: string }) =>
     api.get<CashFlowPoint[]>('/dashboard/cashflow', { params }),
 
-  forecast: () => api.get('/ml/forecast'),
-
-  classify: (description: string) =>
-    api.post('/ml/classify', { description }),
 }
