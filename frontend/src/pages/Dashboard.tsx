@@ -10,7 +10,7 @@ import {
 const PIE_COLORS = ['#2563eb', '#0891b2', '#059669', '#d97706', '#dc2626', '#db2777', '#6366f1', '#0ea5e9']
 
 function fmt(n: number) {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n)
+  return new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT', maximumFractionDigits: 0 }).format(n)
 }
 
 export default function Dashboard() {

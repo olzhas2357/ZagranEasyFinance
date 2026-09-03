@@ -6,7 +6,7 @@ import { Plus, Trash2, Pencil, Loader2, ChevronLeft, ChevronRight } from 'lucide
 import { format } from 'date-fns'
 
 function fmt(n: number) {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
+  return new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT' }).format(n)
 }
 
 const CATEGORIES = ['Продажи', 'Услуги', 'Офис', 'Аренда', 'Коммунальные услуги', 'Зарплата', 'Оборудование', 'Маркетинг', 'Транспорт', 'Налоги', 'Прочее']
