@@ -5,6 +5,10 @@ import Layout from './components/Layout'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Transactions from './pages/Transactions'
+import ClientsPage from './pages/Clients/ClientsPage'
+import { EmployeesPage } from './pages/EmployeesPage'
+import { SalariesPage } from './pages/SalariesPage'
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -34,6 +38,9 @@ function AppRoutes() {
       <Route path="/login" element={isAuthenticated ? <Navigate to="/transactions" replace /> : <Login />} />
       <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
       <Route path="/transactions" element={<ProtectedRoute><Transactions /></ProtectedRoute>} />
+      <Route path="/clients" element={<ProtectedRoute><ClientsPage /></ProtectedRoute>} />
+      <Route path="/employees" element={<ProtectedRoute><EmployeesPage /></ProtectedRoute>} />
+      <Route path="/salaries" element={<ProtectedRoute><SalariesPage /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/transactions" replace />} />
     </Routes>
   )

@@ -6,8 +6,13 @@ import (
 	"os"
 	"strings"
 
+	// "/FinSight/internal/client"
+
+	"github.com/Dominic-Talgatto/go-project/internal/client"
 	"github.com/Dominic-Talgatto/go-project/internal/dashboard"
 	appdb "github.com/Dominic-Talgatto/go-project/internal/db"
+	"github.com/Dominic-Talgatto/go-project/internal/employee"
+	"github.com/Dominic-Talgatto/go-project/internal/salary"
 	"github.com/Dominic-Talgatto/go-project/internal/middleware"
 	"github.com/Dominic-Talgatto/go-project/internal/transaction"
 	"github.com/Dominic-Talgatto/go-project/internal/user"
@@ -39,6 +44,23 @@ func main() {
 	txHandler := transaction.NewHandler(txService)
 	dashHandler := dashboard.NewHandler(dashRepo)
 
+	clientRepo := client.NewRepository(db)
+	clientService := client.NewService(clientRepo)
+	clientHandler := client.NewHandler(clientService)
+
+	employeeRepo := employee.NewRepository(db)
+	employeeService := employee.NewService(employeeRepo)
+	employeeHandler := employee.NewHandler(employeeService)
+
+	salaryRepo := salary.NewRepository(db)
+	salaryService := salary.NewService(salaryRepo, employeeRepo)
+	salaryHandler := salary.NewHandler(salaryService)
+
+	// Transaction module (существует)
+	// transactionRepo := transaction.NewRepository(db)
+	// transactionService := transaction.NewService(transactionRepo)
+	// transactionHandler := transaction.NewHandler(transactionService)
+
 	r := chi.NewRouter()
 	r.Use(chiMiddleware.Logger)
 	r.Use(chiMiddleware.Recoverer)
@@ -58,6 +80,27 @@ func main() {
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"status":"ok"}`))
+	})
+
+	// r.Route("/api/transactions", func(r chi.Router) {
+	// 	r.Use(middleware.Auth)
+	// 	transactionHandler.RegisterRoutes(r)
+	// })
+
+	// Регистрация routes
+	r.Route("/api/clients", func(r chi.Router) {
+		r.Use(middleware.Auth)
+		clientHandler.RegisterRoutes(r)
+	})
+
+	r.Route("/api/employees", func(r chi.Router) {
+		r.Use(middleware.Auth)
+		employeeHandler.RegisterRoutes(r)
+	})
+
+	r.Route("/api/salaries", func(r chi.Router) {
+		r.Use(middleware.Auth)
+		salaryHandler.RegisterRoutes(r)
 	})
 
 	// Protected routes
