@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { authApi } from '../api/auth'
 import { useAuth } from '../context/AuthContext'
 import { Zap, Loader2 } from 'lucide-react'
+import axios from 'axios'
 
 export default function Login() {
   const [identifier, setIdentifier] = useState('')
@@ -20,8 +21,20 @@ export default function Login() {
       const res = await authApi.login({ identifier, password })
       login(res.data.access_token)
       navigate('/transactions')
-    } catch (err: any) {
-      setError(err.response?.data || 'Неверный логин или пароль')
+    } catch (err: unknown) {
+      if (axios.isAxiosError(err)) {
+        if (!err.response) {
+          setError('Сервер недоступен. Проверьте VITE_API_URL в настройках Vercel.')
+        } else if (err.response.status === 401) {
+          setError('Неверный логин или пароль')
+        } else if (err.response.status === 404) {
+          setError('API не найден. Проверьте VITE_API_URL в настройках Vercel.')
+        } else {
+          setError('Ошибка сервера. Повторите попытку позже.')
+        }
+      } else {
+        setError('Не удалось выполнить вход')
+      }
     } finally {
       setLoading(false)
     }
