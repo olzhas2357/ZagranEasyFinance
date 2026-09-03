@@ -27,7 +27,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <Zap size={16} className="text-white" />
           </div>
           <span className="text-lg font-bold bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
-            FinSight
+            ZagranEasy Finance
           </span>
         </div>
 
