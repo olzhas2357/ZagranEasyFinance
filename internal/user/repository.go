@@ -28,7 +28,7 @@ func (r *Repository) GetByIdentifier(ctx context.Context, identifier string) (*U
 	query := `
 	SELECT id, first_name, last_name, email, phone, password_hash, created_at
 	FROM users
-	WHERE email = $1 OR phone = $1`
+	WHERE lower(email) = lower($1) OR phone = $1`
 	var u User
 	err := r.db.QueryRow(ctx, query, identifier).Scan(
 		&u.ID, &u.FirstName, &u.LastName,

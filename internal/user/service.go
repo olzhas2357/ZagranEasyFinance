@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -16,7 +17,7 @@ func NewService(repo *Repository) *Service {
 }
 
 func (s *Service) Login(ctx context.Context, identifier, password string) (*User, error) {
-	u, err := s.repo.GetByIdentifier(ctx, identifier)
+	u, err := s.repo.GetByIdentifier(ctx, strings.TrimSpace(identifier))
 	if err != nil {
 		return nil, errors.New("invalid credentials")
 	}
