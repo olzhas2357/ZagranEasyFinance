@@ -46,7 +46,7 @@ func scanDocument(row pgx.Row) (*Document, error) {
 func (r *repository) CreateDocument(ctx context.Context, userID int, req *CreateDocumentRequest) (*Document, error) {
 	date, err := time.Parse("2006-01-02", req.Date)
 	if err != nil {
-		return nil, fmt.Errorf("invalid date format, expected YYYY-MM-DD")
+		return nil, validationErrorf("invalid date format, expected YYYY-MM-DD")
 	}
 
 	query := `
@@ -70,7 +70,7 @@ func (r *repository) GetDocumentByID(ctx context.Context, id int, userID int) (*
 
 	d, err := scanDocument(r.db.QueryRow(ctx, query, id, userID))
 	if err == pgx.ErrNoRows {
-		return nil, fmt.Errorf("document not found")
+		return nil, validationErrorf("document not found")
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to get document: %w", err)
@@ -154,7 +154,7 @@ func (r *repository) UpdateDocument(ctx context.Context, id int, userID int, req
 	if req.Date != nil {
 		date, err := time.Parse("2006-01-02", *req.Date)
 		if err != nil {
-			return nil, fmt.Errorf("invalid date format, expected YYYY-MM-DD")
+			return nil, validationErrorf("invalid date format, expected YYYY-MM-DD")
 		}
 		updates = append(updates, fmt.Sprintf("date = $%d", argCount))
 		args = append(args, date)
@@ -185,7 +185,7 @@ func (r *repository) UpdateDocument(ctx context.Context, id int, userID int, req
 
 	d, err := scanDocument(r.db.QueryRow(ctx, query, args...))
 	if err == pgx.ErrNoRows {
-		return nil, fmt.Errorf("document not found")
+		return nil, validationErrorf("document not found")
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to update document: %w", err)
@@ -202,7 +202,7 @@ func (r *repository) DeleteDocument(ctx context.Context, id int, userID int) err
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("document not found")
+		return validationErrorf("document not found")
 	}
 
 	return nil
@@ -218,7 +218,7 @@ func (r *repository) AttachFile(ctx context.Context, id int, userID int, fileNam
 
 	d, err := scanDocument(r.db.QueryRow(ctx, query, id, userID, fileName, filePath, fileSize, mimeType))
 	if err == pgx.ErrNoRows {
-		return nil, fmt.Errorf("document not found")
+		return nil, validationErrorf("document not found")
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to attach file: %w", err)

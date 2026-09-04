@@ -2,9 +2,25 @@ package plan
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 )
+
+// ErrValidation marks errors caused by invalid input or business-rule violations
+// (as opposed to infrastructure failures like a database error). Handlers use this
+// to return 400 for the former and 500 for the latter, instead of collapsing every
+// service error into a 400 that hides real server-side failures.
+var ErrValidation = errors.New("validation")
+
+func validationErrorf(format string, args ...interface{}) error {
+	return fmt.Errorf("%w: "+format, append([]interface{}{ErrValidation}, args...)...)
+}
+
+// IsValidationError reports whether err represents invalid input rather than a server failure
+func IsValidationError(err error) bool {
+	return errors.Is(err, ErrValidation)
+}
 
 // ClosureChecker reports whether a given month has been closed for a user.
 // Implemented by internal/monthclosure without plan importing that package.
@@ -43,7 +59,7 @@ func (s *service) checkMonthOpen(ctx context.Context, userID int, month time.Tim
 		return err
 	}
 	if closed {
-		return fmt.Errorf("month %s is closed and cannot be modified", month.Format("2006-01"))
+		return validationErrorf("month %s is closed and cannot be modified", month.Format("2006-01"))
 	}
 	return nil
 }
@@ -52,11 +68,11 @@ func (s *service) checkMonthOpen(ctx context.Context, userID int, month time.Tim
 func (s *service) CreatePlan(ctx context.Context, userID int, req *CreatePlanRequest) (*PlanResponse, error) {
 	// Validate required fields
 	if req.Category == "" {
-		return nil, fmt.Errorf("category is required")
+		return nil, validationErrorf("category is required")
 	}
 
 	if req.PlannedAmount <= 0 {
-		return nil, fmt.Errorf("planned amount must be greater than 0")
+		return nil, validationErrorf("planned amount must be greater than 0")
 	}
 
 	// Set default month to current if not provided
@@ -124,11 +140,11 @@ func (s *service) UpdatePlan(ctx context.Context, userID int, id int, req *Updat
 
 	// Validate amounts if provided
 	if req.PlannedAmount != nil && *req.PlannedAmount <= 0 {
-		return nil, fmt.Errorf("planned amount must be greater than 0")
+		return nil, validationErrorf("planned amount must be greater than 0")
 	}
 
 	if req.ActualAmount != nil && *req.ActualAmount < 0 {
-		return nil, fmt.Errorf("actual amount cannot be negative")
+		return nil, validationErrorf("actual amount cannot be negative")
 	}
 
 	plan, err := s.repo.UpdatePlan(ctx, id, userID, req)

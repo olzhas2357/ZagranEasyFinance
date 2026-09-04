@@ -10,6 +10,17 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
+// writeServiceError picks 400 for validation/business-rule errors and 500 for
+// everything else (infrastructure failures like a database error), instead of
+// collapsing every error into 400 and hiding real server-side failures.
+func writeServiceError(w http.ResponseWriter, err error) {
+	if IsValidationError(err) {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	http.Error(w, err.Error(), http.StatusInternalServerError)
+}
+
 // Handler handles HTTP requests for plans
 type Handler struct {
 	service Service
@@ -46,7 +57,7 @@ func (h *Handler) CreatePlan(w http.ResponseWriter, r *http.Request) {
 
 	plan, err := h.service.CreatePlan(r.Context(), userID, &req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeServiceError(w, err)
 		return
 	}
 
@@ -133,7 +144,11 @@ func (h *Handler) GetPlan(w http.ResponseWriter, r *http.Request) {
 
 	plan, err := h.service.GetPlan(r.Context(), userID, id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusNotFound)
+		if IsValidationError(err) {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
@@ -164,7 +179,7 @@ func (h *Handler) UpdatePlan(w http.ResponseWriter, r *http.Request) {
 
 	plan, err := h.service.UpdatePlan(r.Context(), userID, id, &req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeServiceError(w, err)
 		return
 	}
 
@@ -188,7 +203,7 @@ func (h *Handler) DeletePlan(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.service.DeletePlan(r.Context(), userID, id); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeServiceError(w, err)
 		return
 	}
 

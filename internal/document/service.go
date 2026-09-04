@@ -4,12 +4,27 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
 	"os"
 	"path/filepath"
 )
+
+// ErrValidation marks errors caused by invalid input or business-rule violations
+// (as opposed to infrastructure failures like a database or filesystem error).
+// Handlers use this to return 400 for the former and 500 for the latter.
+var ErrValidation = errors.New("validation")
+
+func validationErrorf(format string, args ...interface{}) error {
+	return fmt.Errorf("%w: "+format, append([]interface{}{ErrValidation}, args...)...)
+}
+
+// IsValidationError reports whether err represents invalid input rather than a server failure
+func IsValidationError(err error) bool {
+	return errors.Is(err, ErrValidation)
+}
 
 // Service defines the business logic for documents
 type Service interface {
@@ -44,10 +59,10 @@ func randomToken() (string, error) {
 // CreateDocument creates a new document record
 func (s *service) CreateDocument(ctx context.Context, userID int, req *CreateDocumentRequest) (*DocumentResponse, error) {
 	if req.ClientID == 0 {
-		return nil, fmt.Errorf("client_id is required")
+		return nil, validationErrorf("client_id is required")
 	}
 	if req.Number == "" {
-		return nil, fmt.Errorf("number is required")
+		return nil, validationErrorf("number is required")
 	}
 
 	record, err := s.repo.CreateDocument(ctx, userID, req)
@@ -119,12 +134,12 @@ func (s *service) AttachFile(ctx context.Context, userID int, id int, header *mu
 	}
 
 	if header.Size > MaxFileSize {
-		return nil, fmt.Errorf("file exceeds the 10MB size limit")
+		return nil, validationErrorf("file exceeds the 10MB size limit")
 	}
 
 	mimeType := header.Header.Get("Content-Type")
 	if !AllowedMimeTypes[mimeType] {
-		return nil, fmt.Errorf("unsupported file type: %s (allowed: PDF, JPEG, PNG, WEBP)", mimeType)
+		return nil, validationErrorf("unsupported file type: %s (allowed: PDF, JPEG, PNG, WEBP)", mimeType)
 	}
 
 	if err := os.MkdirAll(s.baseDir, 0o755); err != nil {
@@ -174,7 +189,7 @@ func (s *service) OpenDocumentFile(ctx context.Context, userID int, id int) (*Do
 	}
 
 	if record.FilePath == nil {
-		return nil, nil, fmt.Errorf("document has no attached file")
+		return nil, nil, validationErrorf("document has no attached file")
 	}
 
 	f, err := os.Open(*record.FilePath)

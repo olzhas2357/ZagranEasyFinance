@@ -77,7 +77,7 @@ func (r *repository) GetPlanByID(ctx context.Context, id int, userID int) (*Plan
 
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, fmt.Errorf("plan not found")
+			return nil, validationErrorf("plan not found")
 		}
 		return nil, fmt.Errorf("failed to get plan: %w", err)
 	}
@@ -205,7 +205,7 @@ func (r *repository) UpdatePlan(ctx context.Context, id int, userID int, req *Up
 
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, fmt.Errorf("plan not found")
+			return nil, validationErrorf("plan not found")
 		}
 		return nil, fmt.Errorf("failed to update plan: %w", err)
 	}
@@ -222,7 +222,7 @@ func (r *repository) DeletePlan(ctx context.Context, id int, userID int) error {
 	}
 
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("plan not found")
+		return validationErrorf("plan not found")
 	}
 
 	return nil

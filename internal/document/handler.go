@@ -20,6 +20,16 @@ func NewHandler(service Service) *Handler {
 	return &Handler{service: service}
 }
 
+// writeServiceError picks 400 for validation/business-rule errors and 500 for
+// everything else (infrastructure failures like a database or filesystem error).
+func writeServiceError(w http.ResponseWriter, err error) {
+	if IsValidationError(err) {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	http.Error(w, err.Error(), http.StatusInternalServerError)
+}
+
 // RegisterRoutes registers all document routes
 func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Post("/", h.CreateDocument)
@@ -47,7 +57,7 @@ func (h *Handler) CreateDocument(w http.ResponseWriter, r *http.Request) {
 
 	doc, err := h.service.CreateDocument(r.Context(), userID, &req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeServiceError(w, err)
 		return
 	}
 
@@ -117,7 +127,11 @@ func (h *Handler) GetDocument(w http.ResponseWriter, r *http.Request) {
 
 	doc, err := h.service.GetDocument(r.Context(), userID, id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusNotFound)
+		if IsValidationError(err) {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 
@@ -147,7 +161,7 @@ func (h *Handler) UpdateDocument(w http.ResponseWriter, r *http.Request) {
 
 	doc, err := h.service.UpdateDocument(r.Context(), userID, id, &req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeServiceError(w, err)
 		return
 	}
 
@@ -170,7 +184,7 @@ func (h *Handler) DeleteDocument(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.service.DeleteDocument(r.Context(), userID, id); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeServiceError(w, err)
 		return
 	}
 
@@ -205,7 +219,7 @@ func (h *Handler) AttachFile(w http.ResponseWriter, r *http.Request) {
 
 	doc, err := h.service.AttachFile(r.Context(), userID, id, header, file)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		writeServiceError(w, err)
 		return
 	}
 
@@ -229,7 +243,11 @@ func (h *Handler) DownloadDocument(w http.ResponseWriter, r *http.Request) {
 
 	record, f, err := h.service.OpenDocumentFile(r.Context(), userID, id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusNotFound)
+		if IsValidationError(err) {
+			http.Error(w, err.Error(), http.StatusNotFound)
+			return
+		}
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	defer f.Close()
