@@ -3,10 +3,13 @@
 import { useState, useEffect } from 'react';
 import { DocumentType, type DocumentResponse, type DocumentFilter } from '../../types/document';
 import { documentsApi } from '../../api/documentsApi';
+import { clientsApi } from '../../api/clientsApi';
 import { DocumentForm } from '../../components/DocumentsForm';
+import type { Client } from '../../types/client';
 
 export function DocumentsPage() {
   const [documents, setDocuments] = useState<DocumentResponse[]>([]);
+  const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -34,6 +37,12 @@ export function DocumentsPage() {
   useEffect(() => {
     loadDocuments();
   }, [typeFilter, statusFilter]);
+
+  useEffect(() => {
+    clientsApi.getClients().then(setClients).catch(() => setClients([]));
+  }, []);
+
+  const clientName = (id: number) => clients.find((c) => c.id === id)?.name || `#${id}`;
 
   const handleCreateNew = () => {
     setSelectedDocument(undefined);
@@ -209,7 +218,7 @@ export function DocumentsPage() {
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Номер</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Тип</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Клиент ID</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Клиент</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Сумма</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Дата</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Статус</th>
@@ -226,7 +235,7 @@ export function DocumentsPage() {
                         {getDocumentTypeLabel(doc.type)}
                       </span>
                     </td>
-                    <td className="px-6 py-3 text-slate-400">{doc.client_id}</td>
+                    <td className="px-6 py-3 text-slate-400">{clientName(doc.client_id)}</td>
                     <td className="px-6 py-3 text-slate-200 font-medium">{formatMoney(doc.amount)}</td>
                     <td className="px-6 py-3 text-slate-400">{doc.date}</td>
                     <td className="px-6 py-3">

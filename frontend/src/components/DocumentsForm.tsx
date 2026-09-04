@@ -1,8 +1,10 @@
 // src/components/DocumentForm.tsx
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { documentsApi } from '../api/documentsApi';
+import { clientsApi } from '../api/clientsApi';
 import { DocumentType, type CreateDocumentRequest, type DocumentResponse, type UpdateDocumentRequest } from '../types/document';
+import type { Client } from '../types/client';
 
 interface DocumentFormProps {
   document?: DocumentResponse;
@@ -15,6 +17,7 @@ const inputClass =
 const labelClass = 'block text-sm font-medium text-slate-300 mb-1.5';
 
 export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProps) {
+  const [clients, setClients] = useState<Client[]>([]);
   const [clientId, setClientId] = useState<number>(document?.client_id || 0);
   const [type, setType] = useState<DocumentType>(document?.type || DocumentType.INVOICE);
   const [number, setNumber] = useState(document?.number || '');
@@ -29,6 +32,10 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
   const isEditMode = !!document;
   const pageTitle = isEditMode ? 'Редактировать документ' : 'Новый документ';
 
+  useEffect(() => {
+    clientsApi.getClients().then(setClients).catch(() => setClients([]));
+  }, []);
+
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setDate(e.target.value);
   };
@@ -38,13 +45,14 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
     setAmount(value);
   };
 
-  const handleClientIdChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = parseInt(e.target.value, 10) || 0;
-    setClientId(value);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!isEditMode && !clientId) {
+      setError('Выберите клиента');
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
@@ -108,17 +116,34 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
         </div>
       )}
 
-      {/* Client ID */}
+      {/* Client */}
       <div>
-        <label className={labelClass}>ID клиента *</label>
-        <input
-          type="number"
-          value={clientId || ''}
-          onChange={handleClientIdChange}
-          required
-          className={inputClass}
-          placeholder="Введите ID клиента"
-        />
+        <label className={labelClass}>Клиент *</label>
+        {isEditMode ? (
+          <input
+            type="text"
+            disabled
+            value={clients.find((c) => c.id === clientId)?.name || `ID ${clientId}`}
+            className={`${inputClass} opacity-60`}
+          />
+        ) : (
+          <select
+            value={clientId}
+            onChange={(e) => setClientId(parseInt(e.target.value, 10) || 0)}
+            required
+            className={inputClass}
+          >
+            <option value={0}>Выберите клиента</option>
+            {clients.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        )}
+        {!isEditMode && clients.length === 0 && (
+          <p className="text-sm text-slate-500 mt-1.5">Нет клиентов — сначала добавьте клиента на странице «Клиенты»</p>
+        )}
       </div>
 
       {/* Document Type */}

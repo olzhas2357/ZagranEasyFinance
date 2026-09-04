@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"log"
 	"net/http"
 	"os"
@@ -24,7 +25,40 @@ import (
 	"github.com/go-chi/cors"
 )
 
+// loadDotEnv populates process environment variables from a .env file if present,
+// without overriding variables already set in the shell. This keeps JWT_SECRET (and
+// other config) stable across restarts of `go run ./cmd/main.go` in a fresh terminal,
+// where an unset JWT_SECRET would otherwise silently fall back to a default and
+// invalidate every previously issued token.
+func loadDotEnv(path string) {
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+
+	scanner := bufio.NewScanner(f)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, found := strings.Cut(line, "=")
+		if !found {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		value = strings.TrimSpace(value)
+		value = strings.Trim(value, `"'`)
+		if _, alreadySet := os.LookupEnv(key); !alreadySet {
+			os.Setenv(key, value)
+		}
+	}
+}
+
 func main() {
+	loadDotEnv(".env")
+
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
 		dbURL = "postgres://olzhas:2357@localhost:5432/mydb?sslmode=disable"
