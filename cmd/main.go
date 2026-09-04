@@ -11,9 +11,12 @@ import (
 	"github.com/Dominic-Talgatto/go-project/internal/client"
 	"github.com/Dominic-Talgatto/go-project/internal/dashboard"
 	appdb "github.com/Dominic-Talgatto/go-project/internal/db"
+	"github.com/Dominic-Talgatto/go-project/internal/document"
 	"github.com/Dominic-Talgatto/go-project/internal/employee"
-	"github.com/Dominic-Talgatto/go-project/internal/salary"
 	"github.com/Dominic-Talgatto/go-project/internal/middleware"
+	"github.com/Dominic-Talgatto/go-project/internal/monthclosure"
+	"github.com/Dominic-Talgatto/go-project/internal/plan"
+	"github.com/Dominic-Talgatto/go-project/internal/salary"
 	"github.com/Dominic-Talgatto/go-project/internal/transaction"
 	"github.com/Dominic-Talgatto/go-project/internal/user"
 	"github.com/go-chi/chi/v5"
@@ -55,6 +58,23 @@ func main() {
 	salaryRepo := salary.NewRepository(db)
 	salaryService := salary.NewService(salaryRepo, employeeRepo)
 	salaryHandler := salary.NewHandler(salaryService)
+
+	uploadDir := os.Getenv("UPLOAD_DIR")
+	if uploadDir == "" {
+		uploadDir = "./uploads"
+	}
+	documentRepo := document.NewRepository(db)
+	documentService := document.NewService(documentRepo, uploadDir)
+	documentHandler := document.NewHandler(documentService)
+
+	planRepo := plan.NewRepository(db)
+
+	monthClosureRepo := monthclosure.NewRepository(db)
+	monthClosureService := monthclosure.NewService(monthClosureRepo, planRepo)
+	monthClosureHandler := monthclosure.NewHandler(monthClosureService)
+
+	planService := plan.NewService(planRepo, monthClosureRepo)
+	planHandler := plan.NewHandler(planService)
 
 	// Transaction module (существует)
 	// transactionRepo := transaction.NewRepository(db)
@@ -101,6 +121,21 @@ func main() {
 	r.Route("/api/salaries", func(r chi.Router) {
 		r.Use(middleware.Auth)
 		salaryHandler.RegisterRoutes(r)
+	})
+
+	r.Route("/api/plans", func(r chi.Router) {
+		r.Use(middleware.Auth)
+		planHandler.RegisterRoutes(r)
+	})
+
+	r.Route("/api/documents", func(r chi.Router) {
+		r.Use(middleware.Auth)
+		documentHandler.RegisterRoutes(r)
+	})
+
+	r.Route("/api/month-closures", func(r chi.Router) {
+		r.Use(middleware.Auth)
+		monthClosureHandler.RegisterRoutes(r)
 	})
 
 	// Protected routes

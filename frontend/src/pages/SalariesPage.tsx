@@ -118,7 +118,7 @@ export function SalariesPage() {
         return 'bg-yellow-100 text-yellow-800';
       case SalaryStatus.DRAFT:
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-slate-700/60 text-slate-300';
     }
   };
 
@@ -214,14 +214,14 @@ export function SalariesPage() {
             <table className="w-full">
               <thead className="bg-slate-800/60 border-b border-slate-800">
                 <tr>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">Сотрудник</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">Месяц</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">База</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">Бонус</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">Удержания</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">Итого</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">Статус</th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">Действия</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Сотрудник</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Месяц</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">База</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Бонус</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Удержания</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Итого</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Статус</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Действия</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">

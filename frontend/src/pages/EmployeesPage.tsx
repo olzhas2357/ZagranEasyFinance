@@ -70,11 +70,11 @@ export function EmployeesPage() {
       case EmployeeStatus.ACTIVE:
         return 'bg-green-100 text-green-800';
       case EmployeeStatus.INACTIVE:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-slate-700/60 text-slate-300';
       case EmployeeStatus.ON_LEAVE:
         return 'bg-yellow-100 text-yellow-800';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-slate-700/60 text-slate-300';
     }
   };
 
@@ -213,7 +213,7 @@ export function EmployeesPage() {
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">
                     Дата найма
                   </th>
-                  <th className="px-6 py-3 text-left text-sm font-semibold text-gray-900">
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">
                     Действия
                   </th>
                 </tr>
@@ -240,7 +240,7 @@ export function EmployeesPage() {
                         {getStatusLabel(employee.status)}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-sm text-gray-900 font-medium">
+                    <td className="px-6 py-4 text-sm text-slate-100 font-medium">
                       {new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT', maximumFractionDigits: 0 }).format(employee.defaultSalary)}
                     </td>
                     <td className="px-6 py-4 text-sm text-slate-400">

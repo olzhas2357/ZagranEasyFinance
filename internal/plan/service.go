@@ -1,0 +1,174 @@
+package plan
+
+import (
+	"context"
+	"fmt"
+	"time"
+)
+
+// ClosureChecker reports whether a given month has been closed for a user.
+// Implemented by internal/monthclosure without plan importing that package.
+type ClosureChecker interface {
+	IsMonthClosed(ctx context.Context, userID int, month time.Time) (bool, error)
+}
+
+// Service defines the business logic for plans
+type Service interface {
+	CreatePlan(ctx context.Context, userID int, req *CreatePlanRequest) (*PlanResponse, error)
+	GetPlan(ctx context.Context, userID int, id int) (*PlanResponse, error)
+	GetPlans(ctx context.Context, userID int, filter *PlanFilter) ([]*PlanResponse, error)
+	UpdatePlan(ctx context.Context, userID int, id int, req *UpdatePlanRequest) (*PlanResponse, error)
+	DeletePlan(ctx context.Context, userID int, id int) error
+	GetPlansByMonth(ctx context.Context, userID int, month time.Time) ([]*PlanResponse, error)
+	GetPlanSummary(ctx context.Context, userID int, month time.Time) (*PlanSummary, error)
+}
+
+// service implements Service
+type service struct {
+	repo     Repository
+	closures ClosureChecker
+}
+
+// NewService creates a new plan service. closures may be nil if closure enforcement is not needed.
+func NewService(repo Repository, closures ClosureChecker) Service {
+	return &service{repo: repo, closures: closures}
+}
+
+func (s *service) checkMonthOpen(ctx context.Context, userID int, month time.Time) error {
+	if s.closures == nil {
+		return nil
+	}
+	closed, err := s.closures.IsMonthClosed(ctx, userID, month)
+	if err != nil {
+		return err
+	}
+	if closed {
+		return fmt.Errorf("month %s is closed and cannot be modified", month.Format("2006-01"))
+	}
+	return nil
+}
+
+// CreatePlan creates a new plan
+func (s *service) CreatePlan(ctx context.Context, userID int, req *CreatePlanRequest) (*PlanResponse, error) {
+	// Validate required fields
+	if req.Category == "" {
+		return nil, fmt.Errorf("category is required")
+	}
+
+	if req.PlannedAmount <= 0 {
+		return nil, fmt.Errorf("planned amount must be greater than 0")
+	}
+
+	// Set default month to current if not provided
+	if req.Month.IsZero() {
+		req.Month = time.Now()
+	}
+
+	if err := s.checkMonthOpen(ctx, userID, req.Month); err != nil {
+		return nil, err
+	}
+
+	plan, err := s.repo.CreatePlan(ctx, userID, req)
+	if err != nil {
+		return nil, err
+	}
+
+	return NewPlanResponse(plan), nil
+}
+
+// GetPlan retrieves a plan by ID
+func (s *service) GetPlan(ctx context.Context, userID int, id int) (*PlanResponse, error) {
+	plan, err := s.repo.GetPlanByID(ctx, id, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	return NewPlanResponse(plan), nil
+}
+
+// GetPlans retrieves plans with optional filtering
+func (s *service) GetPlans(ctx context.Context, userID int, filter *PlanFilter) ([]*PlanResponse, error) {
+	if filter == nil {
+		filter = &PlanFilter{Limit: 100, Offset: 0}
+	}
+
+	plans, err := s.repo.GetPlans(ctx, userID, filter)
+	if err != nil {
+		return nil, err
+	}
+
+	var responses []*PlanResponse
+	for _, plan := range plans {
+		responses = append(responses, NewPlanResponse(plan))
+	}
+
+	return responses, nil
+}
+
+// UpdatePlan updates an existing plan
+func (s *service) UpdatePlan(ctx context.Context, userID int, id int, req *UpdatePlanRequest) (*PlanResponse, error) {
+	// Verify plan exists first
+	existing, err := s.repo.GetPlanByID(ctx, id, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	if err := s.checkMonthOpen(ctx, userID, existing.Month); err != nil {
+		return nil, err
+	}
+	if req.Month != nil {
+		if err := s.checkMonthOpen(ctx, userID, *req.Month); err != nil {
+			return nil, err
+		}
+	}
+
+	// Validate amounts if provided
+	if req.PlannedAmount != nil && *req.PlannedAmount <= 0 {
+		return nil, fmt.Errorf("planned amount must be greater than 0")
+	}
+
+	if req.ActualAmount != nil && *req.ActualAmount < 0 {
+		return nil, fmt.Errorf("actual amount cannot be negative")
+	}
+
+	plan, err := s.repo.UpdatePlan(ctx, id, userID, req)
+	if err != nil {
+		return nil, err
+	}
+
+	return NewPlanResponse(plan), nil
+}
+
+// DeletePlan deletes a plan
+func (s *service) DeletePlan(ctx context.Context, userID int, id int) error {
+	existing, err := s.repo.GetPlanByID(ctx, id, userID)
+	if err != nil {
+		return err
+	}
+
+	if err := s.checkMonthOpen(ctx, userID, existing.Month); err != nil {
+		return err
+	}
+
+	return s.repo.DeletePlan(ctx, id, userID)
+}
+
+// GetPlansByMonth retrieves all plans for a specific month
+func (s *service) GetPlansByMonth(ctx context.Context, userID int, month time.Time) ([]*PlanResponse, error) {
+	plans, err := s.repo.GetPlansByMonth(ctx, userID, month)
+	if err != nil {
+		return nil, err
+	}
+
+	var responses []*PlanResponse
+	for _, plan := range plans {
+		responses = append(responses, NewPlanResponse(plan))
+	}
+
+	return responses, nil
+}
+
+// GetPlanSummary retrieves aggregated plan data for a month
+func (s *service) GetPlanSummary(ctx context.Context, userID int, month time.Time) (*PlanSummary, error) {
+	return s.repo.GetPlanSummary(ctx, userID, month)
+}

@@ -147,7 +147,7 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+          <label className="block text-sm font-medium text-slate-300 mb-2">
             Базовая зарплата (₸)
           </label>
           <input
@@ -156,11 +156,11 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
             value={formData.baseSalary}
             onChange={handleChange}
             step="0.01"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none focus:border-blue-500"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+          <label className="block text-sm font-medium text-slate-300 mb-2">
             Платежи клиентов (₸)
           </label>
           <input
@@ -169,11 +169,11 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
             value={formData.clientPayments}
             onChange={handleChange}
             step="0.01"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none focus:border-blue-500"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+          <label className="block text-sm font-medium text-slate-300 mb-2">
             Удержания (₸)
           </label>
           <input
@@ -182,35 +182,35 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
             value={formData.deductions}
             onChange={handleChange}
             step="0.01"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none focus:border-blue-500"
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-gray-50 rounded-lg">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-slate-800/60 border border-slate-700 rounded-lg">
         <div>
-          <span className="block text-sm font-medium text-gray-500">Бонус (10% от платежей)</span>
-          <span className="text-lg font-semibold text-gray-900">
+          <span className="block text-sm font-medium text-slate-400">Бонус (10% от платежей)</span>
+          <span className="text-lg font-semibold text-slate-100">
             ₸{bonus.toLocaleString('en-US', { maximumFractionDigits: 0 })}
           </span>
         </div>
         <div>
-          <span className="block text-sm font-medium text-gray-500">Итого</span>
-          <span className="text-lg font-semibold text-blue-700">
+          <span className="block text-sm font-medium text-slate-400">Итого</span>
+          <span className="text-lg font-semibold text-blue-400">
             ₸{total.toLocaleString('en-US', { maximumFractionDigits: 0 })}
           </span>
         </div>
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">
+        <label className="block text-sm font-medium text-slate-300 mb-2">
           Статус
         </label>
         <select
           name="status"
           value={formData.status}
           onChange={handleChange}
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none focus:border-blue-500"
         >
           <option value={SalaryStatus.DRAFT}>Черновик</option>
           <option value={SalaryStatus.APPROVED}>Одобрено</option>

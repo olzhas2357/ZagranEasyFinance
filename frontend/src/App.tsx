@@ -8,6 +8,9 @@ import Transactions from './pages/Transactions'
 import ClientsPage from './pages/Clients/ClientsPage'
 import { EmployeesPage } from './pages/EmployeesPage'
 import { SalariesPage } from './pages/SalariesPage'
+import { PlansPage } from './pages/Plan/PlansPage'
+import { DocumentsPage } from './pages/Plan/DocumentPage'
+import { MonthClosurePage } from './pages/Plan/MonthClosurePage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -41,6 +44,9 @@ function AppRoutes() {
       <Route path="/clients" element={<ProtectedRoute><ClientsPage /></ProtectedRoute>} />
       <Route path="/employees" element={<ProtectedRoute><EmployeesPage /></ProtectedRoute>} />
       <Route path="/salaries" element={<ProtectedRoute><SalariesPage /></ProtectedRoute>} />
+      <Route path="/plans" element={<ProtectedRoute><PlansPage /></ProtectedRoute>} />
+      <Route path="/documents" element={<ProtectedRoute><DocumentsPage /></ProtectedRoute>} />
+      <Route path="/month-closure" element={<ProtectedRoute><MonthClosurePage /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/transactions" replace />} />
     </Routes>
   )

@@ -7,6 +7,9 @@ import {
   Users,
   UserRound,
   Wallet,
+  CalendarRange,
+  FileText,
+  LockKeyhole,
   LogOut,
   Zap,
 } from 'lucide-react'
@@ -17,6 +20,9 @@ const NAV = [
   { to: '/clients', icon: Users, label: 'Клиенты' },
   { to: '/employees', icon: UserRound, label: 'Сотрудники' },
   { to: '/salaries', icon: Wallet, label: 'Зарплаты' },
+  { to: '/plans', icon: CalendarRange, label: 'План и контроль' },
+  { to: '/documents', icon: FileText, label: 'Документы' },
+  { to: '/month-closure', icon: LockKeyhole, label: 'Закрытие месяца' },
 ]
 
 export default function Layout({ children }: { children: ReactNode }) {

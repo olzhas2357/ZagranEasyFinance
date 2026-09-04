@@ -1,0 +1,92 @@
+// src/api/monthClosureApi.ts
+
+import axios, { type AxiosInstance } from 'axios';
+import type {
+  CreateMonthClosureRequest,
+  CloseMonthRequest,
+  UpdateMonthClosureRequest,
+  MonthClosureResponse,
+  MonthClosureFilter,
+} from '../types/monthclosure';
+
+class MonthClosureApiClient {
+  private api: AxiosInstance;
+
+  constructor() {
+    this.api = axios.create({
+      baseURL: '/api/month-closures',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    // Request interceptor to add token
+    this.api.interceptors.request.use((config) => {
+      const token = localStorage.getItem('token');
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+      return config;
+    });
+
+    // Response interceptor to handle 401
+    this.api.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        if (error.response?.status === 401) {
+          localStorage.removeItem('token');
+          window.location.href = '/login';
+        }
+        return Promise.reject(error);
+      }
+    );
+  }
+
+  async createMonthClosure(req: CreateMonthClosureRequest): Promise<MonthClosureResponse> {
+    const response = await this.api.post<MonthClosureResponse>('/', req);
+    return response.data;
+  }
+
+  async getMonthClosures(filter?: MonthClosureFilter): Promise<MonthClosureResponse[]> {
+    const params = new URLSearchParams();
+    if (filter) {
+      if (filter.year) params.append('year', filter.year.toString());
+      if (filter.status) params.append('status', filter.status);
+      if (filter.limit) params.append('limit', filter.limit.toString());
+      if (filter.offset) params.append('offset', filter.offset.toString());
+    }
+    const response = await this.api.get<MonthClosureResponse[]>('/', { params });
+    return response.data;
+  }
+
+  async getMonthClosure(id: number): Promise<MonthClosureResponse> {
+    const response = await this.api.get<MonthClosureResponse>(`/${id}`);
+    return response.data;
+  }
+
+  async updateMonthClosure(
+    id: number,
+    req: UpdateMonthClosureRequest
+  ): Promise<MonthClosureResponse> {
+    const response = await this.api.patch<MonthClosureResponse>(`/${id}`, req);
+    return response.data;
+  }
+
+  async deleteMonthClosure(id: number): Promise<void> {
+    await this.api.delete(`/${id}`);
+  }
+
+  async closeMonth(id: number, req: CloseMonthRequest): Promise<MonthClosureResponse> {
+    const response = await this.api.post<MonthClosureResponse>(`/${id}/close`, req);
+    return response.data;
+  }
+
+  async getClosedMonths(year?: number): Promise<MonthClosureResponse[]> {
+    const params = new URLSearchParams();
+    if (year) params.append('year', year.toString());
+    const response = await this.api.get<MonthClosureResponse[]>('/closed', { params });
+    return response.data;
+  }
+}
+
+export const monthClosureApi = new MonthClosureApiClient();

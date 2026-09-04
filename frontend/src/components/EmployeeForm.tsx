@@ -152,14 +152,14 @@ export function EmployeeForm({ employee, onSuccess, onCancel }: EmployeeFormProp
       {/* Роль и Статус */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+          <label className="block text-sm font-medium text-slate-300 mb-2">
             Роль
           </label>
           <select
             name="role"
             value={formData.role || EmployeeRole.STAFF}
             onChange={handleChange}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none focus:border-blue-500"
           >
             <option value={EmployeeRole.STAFF}>Сотрудник</option>
             <option value={EmployeeRole.MANAGER}>Менеджер</option>
@@ -167,14 +167,14 @@ export function EmployeeForm({ employee, onSuccess, onCancel }: EmployeeFormProp
           </select>
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+          <label className="block text-sm font-medium text-slate-300 mb-2">
             Статус
           </label>
           <select
             name="status"
             value={formData.status || EmployeeStatus.ACTIVE}
             onChange={handleChange}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none focus:border-blue-500"
           >
             <option value={EmployeeStatus.ACTIVE}>Активный</option>
             <option value={EmployeeStatus.INACTIVE}>Неактивный</option>
@@ -186,7 +186,7 @@ export function EmployeeForm({ employee, onSuccess, onCancel }: EmployeeFormProp
       {/* Зарплата и Дата найма */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+          <label className="block text-sm font-medium text-slate-300 mb-2">
             Зарплата по умолчанию (₸)
           </label>
           <input
@@ -195,11 +195,11 @@ export function EmployeeForm({ employee, onSuccess, onCancel }: EmployeeFormProp
             value={formData.defaultSalary || 0}
             onChange={handleChange}
             step="0.01"
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none focus:border-blue-500"
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
+          <label className="block text-sm font-medium text-slate-300 mb-2">
             Дата найма
           </label>
           <input
@@ -210,7 +210,7 @@ export function EmployeeForm({ employee, onSuccess, onCancel }: EmployeeFormProp
                 : ''
             }
             onChange={(e) => handleDateChange(e.target.value)}
-            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none focus:border-blue-500"
           />
         </div>
       </div>
