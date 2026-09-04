@@ -32,7 +32,7 @@ export function SalariesPage() {
     setError(null);
     try {
       const data = await salariesApi.getSalaries(monthFilter, statusFilter);
-      setSalaries(data);
+      setSalaries(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load salaries');
     } finally {
@@ -41,7 +41,10 @@ export function SalariesPage() {
   }, [monthFilter, statusFilter]);
 
   useEffect(() => {
-    employeesApi.getEmployees().then(setEmployees).catch(() => setEmployees([]));
+    employeesApi
+      .getEmployees()
+      .then((data) => setEmployees(Array.isArray(data) ? data : []))
+      .catch(() => setEmployees([]));
   }, []);
 
   useEffect(() => {

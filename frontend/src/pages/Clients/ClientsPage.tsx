@@ -29,7 +29,7 @@ export default function ClientsPage() {
       } else {
         const status = statusFilter !== 'all' ? (statusFilter as ClientStatus) : undefined;
         const data = await clientsApi.getClients(status);
-        setClients(data || []);
+        setClients(Array.isArray(data) ? data : []);
       }
     } catch (error) {
       console.error('Failed to load clients:', error);

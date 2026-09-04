@@ -26,7 +26,7 @@ export function MonthClosurePage() {
       if (statusFilter !== 'all') filter.status = statusFilter;
       if (yearFilter !== 'all') filter.year = yearFilter;
       const data = await monthClosureApi.getMonthClosures(filter);
-      setMonthClosures(data);
+      setMonthClosures(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load month closures');
     } finally {

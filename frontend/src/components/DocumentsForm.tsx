@@ -33,7 +33,10 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
   const pageTitle = isEditMode ? 'Редактировать документ' : 'Новый документ';
 
   useEffect(() => {
-    clientsApi.getClients().then(setClients).catch(() => setClients([]));
+    clientsApi
+      .getClients()
+      .then((data) => setClients(Array.isArray(data) ? data : []))
+      .catch(() => setClients([]));
   }, []);
 
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -26,7 +26,7 @@ export function DocumentsPage() {
       if (typeFilter !== 'all') filter.type = typeFilter;
       if (statusFilter !== 'all') filter.status = statusFilter;
       const data = await documentsApi.getDocuments(filter);
-      setDocuments(data);
+      setDocuments(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load documents');
     } finally {
@@ -39,7 +39,10 @@ export function DocumentsPage() {
   }, [typeFilter, statusFilter]);
 
   useEffect(() => {
-    clientsApi.getClients().then(setClients).catch(() => setClients([]));
+    clientsApi
+      .getClients()
+      .then((data) => setClients(Array.isArray(data) ? data : []))
+      .catch(() => setClients([]));
   }, []);
 
   const clientName = (id: number) => clients.find((c) => c.id === id)?.name || `#${id}`;

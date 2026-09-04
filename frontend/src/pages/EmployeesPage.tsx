@@ -22,7 +22,7 @@ export function EmployeesPage() {
     setError(null);
     try {
       const data = await employeesApi.getEmployees(statusFilter, roleFilter);
-      setEmployees(data);
+      setEmployees(Array.isArray(data) ? data : []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load employees');
     } finally {

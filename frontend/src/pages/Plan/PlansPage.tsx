@@ -20,22 +20,32 @@ export function PlansPage() {
   const formatMoney = (value: number) =>
     new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT', maximumFractionDigits: 0 }).format(value);
 
-  const loadData = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [plansData, summaryData] = await Promise.all([
-        plansApi.getPlans(currentMonth),
-        plansApi.getPlanSummary(currentMonth),
-      ]);
-      setPlans(plansData);
-      setSummary(summaryData);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load data');
-    } finally {
-      setLoading(false);
-    }
-  };
+ const loadData = async () => {
+  setLoading(true);
+  setError(null);
+  try {
+    const [plansData, summaryData] = await Promise.all([
+      plansApi.getPlans(currentMonth),
+      plansApi.getPlanSummary(currentMonth),
+    ]);
+    
+    // ✅ Убедись что это всегда массив
+    setPlans(Array.isArray(plansData) ? plansData : []);
+    setSummary(
+      summaryData
+        ? {
+            ...summaryData,
+            categories: Array.isArray(summaryData.categories) ? summaryData.categories : [],
+          }
+        : null
+    );
+  } catch (err) {
+    setError(err instanceof Error ? err.message : 'Failed to load data');
+    setPlans([]);  // ✅ Установи пустой массив при ошибке
+  } finally {
+    setLoading(false);
+  }
+};
 
   useEffect(() => {
     loadData();
@@ -84,8 +94,13 @@ export function PlansPage() {
     }
   };
 
-  const incomePlans = plans.filter((p) => p.type === PlanType.INCOME);
-  const expensePlans = plans.filter((p) => p.type === PlanType.EXPENSE);
+  const incomePlans = Array.isArray(plans) 
+    ? plans.filter((p) => p.type === PlanType.INCOME) 
+    : [];
+    
+  const expensePlans = Array.isArray(plans) 
+    ? plans.filter((p) => p.type === PlanType.EXPENSE) 
+    : [];
 
   if (showForm) {
     return (

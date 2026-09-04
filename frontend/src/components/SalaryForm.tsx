@@ -41,7 +41,10 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
   });
 
   useEffect(() => {
-    employeesApi.getEmployees().then(setEmployees).catch(() => setEmployees([]));
+    employeesApi
+      .getEmployees()
+      .then((data) => setEmployees(Array.isArray(data) ? data : []))
+      .catch(() => setEmployees([]));
   }, []);
 
   const bonus = formData.clientPayments * BONUS_RATE;
