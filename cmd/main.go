@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"log"
 	"net/http"
 	"os"
@@ -66,6 +67,9 @@ func main() {
 
 	db := appdb.NewPool(dbURL)
 	defer db.Close()
+	if err := appdb.EnsurePlanControlSchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize plan-control schema: %v", err)
+	}
 
 	// Repositories
 	userRepo := user.NewRepository(db)

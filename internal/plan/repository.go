@@ -191,7 +191,7 @@ func (r *repository) UpdatePlan(ctx context.Context, id int, userID int, req *Up
 	}
 
 	// Always update updated_at
-	query += fmt.Sprintf(`updated_at = NOW() `)
+	query += `updated_at = NOW() `
 	query += fmt.Sprintf(`WHERE id = $%d AND user_id = $%d `, paramCount, paramCount+1)
 	query += `RETURNING id, user_id, month, type, category, planned_amount, actual_amount, comments, created_at, updated_at`
 
