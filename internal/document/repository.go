@@ -118,7 +118,8 @@ func (r *repository) GetDocuments(ctx context.Context, userID int, filter *Docum
 	}
 	defer rows.Close()
 
-	var documents []*Document
+	var documents []*Document = make([]*Document, 0)
+
 	for rows.Next() {
 		d, err := scanDocument(rows)
 		if err != nil {

@@ -131,7 +131,8 @@ func (r *repository) GetMonthClosures(ctx context.Context, userID int, filter *M
 	}
 	defer rows.Close()
 
-	var closures []*MonthClosure
+	var closures []*MonthClosure = make([]*MonthClosure, 0)
+
 	for rows.Next() {
 		mc := &MonthClosure{}
 		var closedBy sql.NullInt64

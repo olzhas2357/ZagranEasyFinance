@@ -243,7 +243,7 @@ func (r *repository) GetPlansByMonth(ctx context.Context, userID int, month time
 	}
 	defer rows.Close()
 
-	var plans []*Plan
+	var plans []*Plan = make([]*Plan, 0)
 	for rows.Next() {
 		plan := &Plan{}
 		err := rows.Scan(
