@@ -11,6 +11,7 @@ type Service interface {
 	Get(ctx context.Context, userID, id int) (*Manager, error)
 	Update(ctx context.Context, userID, id int, req *UpdateManagerRequest) (*Manager, error)
 	Deactivate(ctx context.Context, userID, id int) (*Manager, error)
+	GetSalaryReport(ctx context.Context, userID int, managerID *int) ([]*ManagerSalaryReport, error)
 }
 
 type service struct{ repo Repository }
@@ -24,6 +25,9 @@ func (s *service) Create(ctx context.Context, userID int, req *CreateManagerRequ
 	if req.CommissionPercentDefault < 0 || req.CommissionPercentDefault > 100 {
 		return nil, fmt.Errorf("commission percent must be between 0 and 100")
 	}
+	if req.FixedSalary < 0 {
+		return nil, fmt.Errorf("fixed salary must not be negative")
+	}
 	return s.repo.Create(ctx, userID, req)
 }
 func (s *service) List(ctx context.Context, userID int, activeOnly bool) ([]*Manager, error) {
@@ -36,9 +40,15 @@ func (s *service) Update(ctx context.Context, userID, id int, req *UpdateManager
 	if req.CommissionPercentDefault != nil && (*req.CommissionPercentDefault < 0 || *req.CommissionPercentDefault > 100) {
 		return nil, fmt.Errorf("commission percent must be between 0 and 100")
 	}
+	if req.FixedSalary != nil && *req.FixedSalary < 0 {
+		return nil, fmt.Errorf("fixed salary must not be negative")
+	}
 	return s.repo.Update(ctx, userID, id, req)
 }
 func (s *service) Deactivate(ctx context.Context, userID, id int) (*Manager, error) {
 	active := false
 	return s.Update(ctx, userID, id, &UpdateManagerRequest{IsActive: &active})
+}
+func (s *service) GetSalaryReport(ctx context.Context, userID int, managerID *int) ([]*ManagerSalaryReport, error) {
+	return s.repo.GetSalaryReport(ctx, userID, managerID)
 }

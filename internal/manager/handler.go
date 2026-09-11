@@ -16,7 +16,9 @@ func NewHandler(service Service) *Handler { return &Handler{service: service} }
 func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Post("/", h.Create)
 	r.Get("/", h.List)
+	r.Get("/salary-report", h.GetSalaryReport)
 	r.Get("/{id}", h.Get)
+	r.Get("/{id}/salary-report", h.GetManagerSalaryReport)
 	r.Patch("/{id}", h.Update)
 	r.Patch("/{id}/deactivate", h.Deactivate)
 }
@@ -123,4 +125,41 @@ func (h *Handler) Deactivate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, m)
+}
+
+func (h *Handler) GetSalaryReport(w http.ResponseWriter, r *http.Request) {
+	uid, ok := userID(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	report, err := h.service.GetSalaryReport(r.Context(), uid, nil)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, report)
+}
+
+func (h *Handler) GetManagerSalaryReport(w http.ResponseWriter, r *http.Request) {
+	uid, ok := userID(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	id, err := managerID(r)
+	if err != nil {
+		http.Error(w, "Invalid manager ID", http.StatusBadRequest)
+		return
+	}
+	report, err := h.service.GetSalaryReport(r.Context(), uid, &id)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if len(report) == 0 {
+		http.Error(w, "manager not found", http.StatusNotFound)
+		return
+	}
+	writeJSON(w, report[0])
 }

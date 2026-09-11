@@ -12,6 +12,7 @@ export interface Manager {
   name: string;
   email: string;
   phone: string;
+  fixed_salary: number;
   commission_percent_default: number;
   is_active: boolean;
 }
@@ -20,7 +21,19 @@ export interface CreateManagerRequest {
   name: string;
   email?: string;
   phone?: string;
+  fixed_salary?: number;
   commission_percent_default: number;
+}
+
+export interface ManagerSalaryReport {
+  manager_id: number;
+  name: string;
+  fixed_salary: number;
+  client_count: number;
+  total_paid: number;
+  commission_percent: number;
+  commission_amount: number;
+  total_salary: number;
 }
 
 class ManagersApiClient {
@@ -46,6 +59,11 @@ class ManagersApiClient {
   async create(data: CreateManagerRequest): Promise<Manager> {
     const response = await this.client.post<Manager>('/', data);
     return response.data;
+  }
+
+  async getSalaryReport(): Promise<ManagerSalaryReport[]> {
+    const response = await this.client.get<ManagerSalaryReport[]>('/salary-report');
+    return response.data || [];
   }
 }
 
