@@ -1,0 +1,44 @@
+package manager
+
+import (
+	"context"
+	"fmt"
+)
+
+type Service interface {
+	Create(ctx context.Context, userID int, req *CreateManagerRequest) (*Manager, error)
+	List(ctx context.Context, userID int, activeOnly bool) ([]*Manager, error)
+	Get(ctx context.Context, userID, id int) (*Manager, error)
+	Update(ctx context.Context, userID, id int, req *UpdateManagerRequest) (*Manager, error)
+	Deactivate(ctx context.Context, userID, id int) (*Manager, error)
+}
+
+type service struct{ repo Repository }
+
+func NewService(repo Repository) Service { return &service{repo: repo} }
+
+func (s *service) Create(ctx context.Context, userID int, req *CreateManagerRequest) (*Manager, error) {
+	if req.Name == "" {
+		return nil, fmt.Errorf("manager name is required")
+	}
+	if req.CommissionPercentDefault < 0 || req.CommissionPercentDefault > 100 {
+		return nil, fmt.Errorf("commission percent must be between 0 and 100")
+	}
+	return s.repo.Create(ctx, userID, req)
+}
+func (s *service) List(ctx context.Context, userID int, activeOnly bool) ([]*Manager, error) {
+	return s.repo.List(ctx, userID, activeOnly)
+}
+func (s *service) Get(ctx context.Context, userID, id int) (*Manager, error) {
+	return s.repo.Get(ctx, userID, id)
+}
+func (s *service) Update(ctx context.Context, userID, id int, req *UpdateManagerRequest) (*Manager, error) {
+	if req.CommissionPercentDefault != nil && (*req.CommissionPercentDefault < 0 || *req.CommissionPercentDefault > 100) {
+		return nil, fmt.Errorf("commission percent must be between 0 and 100")
+	}
+	return s.repo.Update(ctx, userID, id, req)
+}
+func (s *service) Deactivate(ctx context.Context, userID, id int) (*Manager, error) {
+	active := false
+	return s.Update(ctx, userID, id, &UpdateManagerRequest{IsActive: &active})
+}

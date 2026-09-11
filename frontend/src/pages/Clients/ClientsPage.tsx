@@ -1,7 +1,7 @@
 // src/pages/Clients/ClientsPage.tsx
 
 import { useEffect, useState } from 'react';
-import { ClientStatus, type Client, type KanbanBoard } from '../../types/client';
+import { ClientStatus, Funnel, type Client, type KanbanBoard, type FunnelStage } from '../../types/client';
 import { clientsApi } from '../../api/clientsApi';
 import { ClientForm } from '../../components/ClientForm';
 
@@ -14,6 +14,8 @@ export default function ClientsPage() {
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
+  const [newClientFunnel, setNewClientFunnel] = useState<Funnel>(Funnel.SALES);
+  const [newClientStageId, setNewClientStageId] = useState(1);
   const [statusFilter, setStatusFilter] = useState<ClientStatus | 'all'>('all');
 
   useEffect(() => {
@@ -24,8 +26,12 @@ export default function ClientsPage() {
     setLoading(true);
     try {
       if (viewMode === 'kanban') {
-        const board = await clientsApi.getKanbanBoard();
-        setKanbanBoard(board);
+        const data = await clientsApi.getClients();
+        setKanbanBoard({
+          leads: data,
+          inProgress: [],
+          completed: [],
+        });
       } else {
         const status = statusFilter !== 'all' ? (statusFilter as ClientStatus) : undefined;
         const data = await clientsApi.getClients(status);
@@ -73,6 +79,8 @@ export default function ClientsPage() {
             setShowForm(false);
             setSelectedClient(null);
           }}
+          initialFunnel={newClientFunnel}
+          initialStageId={newClientStageId}
         />
       </div>
     );
@@ -197,81 +205,89 @@ export default function ClientsPage() {
         </div>
       )}
 
-      {/* Kanban View */}
-      {!loading && viewMode === 'kanban' && kanbanBoard && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {/* Leads Column */}
-          <div className="card border-blue-500/20">
-            <h3 className="font-semibold text-lg mb-4 text-blue-300">Лиды ({kanbanBoard.leads.length})</h3>
-            <div className="space-y-3">
-              {kanbanBoard.leads.map((client) => (
-                <div
-                  key={client.id}
-                  className="bg-slate-800/70 border border-slate-700 p-3 rounded-lg cursor-pointer hover:border-blue-500/50 transition-colors"
-                  onClick={() => {
-                    setSelectedClient(client as any);
-                    setShowForm(true);
-                  }}
-                >
-                  <p className="font-medium text-sm text-slate-200">{client.name}</p>
-                  <p className="text-xs text-slate-500">{client.service}</p>
-                  <p className="text-xs font-semibold text-blue-600 mt-1">
-                    {client.contractAmount?.toLocaleString('ru-RU')} ₸
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* In Progress Column */}
-          <div className="card border-amber-500/20">
-            <h3 className="font-semibold text-lg mb-4 text-amber-300">
-              В процессе ({kanbanBoard.inProgress.length})
-            </h3>
-            <div className="space-y-3">
-              {kanbanBoard.inProgress.map((client) => (
-                <div
-                  key={client.id}
-                  className="bg-slate-800/70 border border-slate-700 p-3 rounded-lg cursor-pointer hover:border-amber-500/50 transition-colors"
-                  onClick={() => {
-                    setSelectedClient(client as any);
-                    setShowForm(true);
-                  }}
-                >
-                  <p className="font-medium text-sm text-slate-200">{client.name}</p>
-                  <p className="text-xs text-slate-500">{client.service}</p>
-                  <p className="text-xs font-semibold text-yellow-600 mt-1">
-                    {client.contractAmount?.toLocaleString('ru-RU')} ₸
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Completed Column */}
-          <div className="card border-emerald-500/20">
-            <h3 className="font-semibold text-lg mb-4 text-emerald-300">Завершено ({kanbanBoard.completed.length})</h3>
-            <div className="space-y-3">
-              {kanbanBoard.completed.map((client) => (
-                <div
-                  key={client.id}
-                  className="bg-slate-800/70 border border-slate-700 p-3 rounded-lg cursor-pointer hover:border-emerald-500/50 transition-colors"
-                  onClick={() => {
-                    setSelectedClient(client as any);
-                    setShowForm(true);
-                  }}
-                >
-                  <p className="font-medium text-sm text-slate-200">{client.name}</p>
-                  <p className="text-xs text-slate-500">{client.service}</p>
-                  <p className="text-xs font-semibold text-green-600 mt-1">
-                    {client.contractAmount?.toLocaleString('ru-RU')} ₸
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+      {!loading && viewMode === 'kanban' && (
+        <FunnelKanban
+          clients={kanbanBoard ? [...kanbanBoard.leads, ...kanbanBoard.inProgress, ...kanbanBoard.completed] : []}
+          onEdit={(client) => { setSelectedClient(client); setShowForm(true); }}
+          onCreate={(funnel, stageId) => {
+            setNewClientFunnel(funnel);
+            setNewClientStageId(stageId);
+            setSelectedClient(null);
+            setShowForm(true);
+          }}
+          onReload={loadData}
+        />
       )}
     </div>
   );
+}
+
+const funnelDefinitions: Array<{ funnel: Funnel; title: string; stages: FunnelStage[] }> = [
+  { funnel: Funnel.SALES, title: 'Воронка продаж', stages: [
+    { id: 1, name: 'Новый лид' }, { id: 2, name: 'Связались' }, { id: 3, name: 'Консультация' },
+    { id: 4, name: 'Подбор программы' }, { id: 5, name: 'Предложение отправлено' },
+  ] },
+  { funnel: Funnel.SUPPORT, title: 'Воронка сопровождения', stages: [
+    { id: 1, name: 'Договор подписан' }, { id: 2, name: 'Сбор документов' }, { id: 3, name: 'Подача на визу' },
+    { id: 4, name: 'Виза получена' }, { id: 5, name: 'Билеты / логистика' }, { id: 6, name: 'Прибытие студента' },
+  ] },
+];
+
+function FunnelKanban({
+  clients,
+  onEdit,
+  onCreate,
+  onReload,
+}: {
+  clients: Client[];
+  onEdit: (client: Client) => void;
+  onCreate: (funnel: Funnel, stageId: number) => void;
+  onReload: () => void;
+}) {
+  const [draggedClient, setDraggedClient] = useState<Client | null>(null);
+  const [boardClients, setBoardClients] = useState<Client[]>(clients);
+  const [message, setMessage] = useState<string | null>(null);
+
+  useEffect(() => setBoardClients(clients), [clients]);
+
+  const moveClient = async (funnel: Funnel, stageId: number) => {
+    if (!draggedClient || (draggedClient.funnel === funnel && draggedClient.stageId === stageId)) return;
+    const previous = draggedClient;
+    const optimistic = { ...previous, funnel, stageId };
+    setBoardClients((current) => current.map((client) => client.id === previous.id ? optimistic : client));
+    setDraggedClient(null);
+    try {
+      await clientsApi.updateClientStage(previous.id, funnel, stageId);
+      onReload();
+    } catch {
+      setBoardClients((current) => current.map((client) => client.id === previous.id ? previous : client));
+      setMessage('Не удалось перевести клиента на новый этап');
+      setTimeout(() => setMessage(null), 3500);
+    }
+  };
+
+  return <div className="space-y-8">
+    {message && <div className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-300 rounded-lg">{message}</div>}
+    {funnelDefinitions.map(({ funnel, title, stages }) => <section key={funnel}>
+      <h2 className="text-lg font-semibold text-slate-200 mb-3">{title}</h2>
+      <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-4">
+        {stages.map((stage) => {
+          const stageClients = boardClients.filter((client) => client.funnel === funnel && client.stageId === stage.id);
+          return <div key={`${funnel}-${stage.id}`} className="card min-h-52 border-slate-700/70" onDragOver={(event) => event.preventDefault()} onDrop={() => moveClient(funnel, stage.id)}>
+            <div className="flex items-start justify-between gap-2 mb-4">
+              <h3 className="font-semibold text-sm text-slate-300">{stage.name} <span className="text-slate-500">({stageClients.length})</span></h3>
+              <button type="button" title={`Добавить клиента в этап ${stage.name}`} onClick={() => onCreate(funnel, stage.id)} className="text-lg leading-none text-blue-300 hover:text-blue-200">+</button>
+            </div>
+            <div className="space-y-3">
+              {stageClients.map((client) => <div key={client.id} draggable onDragStart={() => setDraggedClient(client)} onClick={() => onEdit(client)} className="bg-slate-800/70 border border-slate-700 p-3 rounded-lg cursor-grab hover:border-blue-500/50 transition-colors">
+                <p className="font-medium text-sm text-slate-200">{client.name}</p>
+                <p className="text-xs text-slate-500">{client.service || 'Без услуги'}</p>
+                <p className="text-xs font-semibold text-blue-300 mt-1">{client.contractAmount?.toLocaleString('ru-RU') || '-'} ₸</p>
+              </div>)}
+            </div>
+          </div>;
+        })}
+      </div>
+    </section>)}
+  </div>;
 }

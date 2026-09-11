@@ -1,18 +1,25 @@
 // src/components/ClientForm.tsx
 
-import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { ClientStatus, type Client, type CreateClientRequest, type UpdateClientRequest } from '../types/client';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { ClientStatus, Funnel, type Client, type CreateClientRequest, type UpdateClientRequest } from '../types/client';
 import { clientsApi } from '../api/clientsApi';
+import { managersApi, type Manager } from '../api/managersApi';
 
 interface ClientFormProps {
   client?: Client;
   onSuccess?: () => void;
   onCancel?: () => void;
+  initialFunnel?: Funnel;
+  initialStageId?: number;
 }
 
-export function ClientForm({ client, onSuccess, onCancel }: ClientFormProps) {
+export function ClientForm({ client, onSuccess, onCancel, initialFunnel = Funnel.SALES, initialStageId = 1 }: ClientFormProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [managers, setManagers] = useState<Manager[]>([]);
+  const [managersError, setManagersError] = useState<string | null>(null);
+  const [managerId, setManagerId] = useState<number | null>(client?.responsibleManagerId ?? null);
+  const [commissionPercent, setCommissionPercent] = useState<string>(client?.commissionPercent?.toString() ?? '');
   const [formData, setFormData] = useState<Partial<Client>>(
     client || {
       name: '',
@@ -24,8 +31,16 @@ export function ClientForm({ client, onSuccess, onCancel }: ClientFormProps) {
       partner: '',
       partnerCommission: 0,
       status: ClientStatus.LEAD,
+      funnel: initialFunnel,
+      stageId: initialStageId,
     }
   );
+
+  useEffect(() => {
+    managersApi.listActive()
+      .then(setManagers)
+      .catch(() => setManagersError('Не удалось загрузить список менеджеров'));
+  }, []);
 
   const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -54,6 +69,7 @@ export function ClientForm({ client, onSuccess, onCancel }: ClientFormProps) {
     setError(null);
 
     try {
+      let savedClient: Client;
       if (client?.id) {
         const updateData: UpdateClientRequest = {
           name: formData.name,
@@ -67,8 +83,10 @@ export function ClientForm({ client, onSuccess, onCancel }: ClientFormProps) {
           partner: formData.partner,
           partnerCommission: formData.partnerCommission,
           status: formData.status as ClientStatus,
+          funnel: formData.funnel,
+          stageId: formData.stageId,
         };
-        await clientsApi.updateClient(client.id, updateData);
+        savedClient = await clientsApi.updateClient(client.id, updateData);
       } else {
         const createData: CreateClientRequest = {
           name: formData.name || '',
@@ -81,10 +99,17 @@ export function ClientForm({ client, onSuccess, onCancel }: ClientFormProps) {
           nextPaymentDate: formData.nextPaymentDate,
           partner: formData.partner,
           partnerCommission: formData.partnerCommission,
+          funnel: formData.funnel || initialFunnel,
+          stageId: formData.stageId || initialStageId,
           status: formData.status as ClientStatus,
         };
-        await clientsApi.createClient(createData);
+        savedClient = await clientsApi.createClient(createData);
       }
+      await clientsApi.assignManager(
+        savedClient.id,
+        managerId,
+        commissionPercent === '' ? undefined : Number(commissionPercent),
+      );
       onSuccess?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
@@ -275,6 +300,35 @@ export function ClientForm({ client, onSuccess, onCancel }: ClientFormProps) {
           <option value={ClientStatus.IN_PROGRESS}>В процессе</option>
           <option value={ClientStatus.COMPLETED}>Завершено</option>
         </select>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-1.5">Ответственный менеджер</label>
+          <select
+            value={managerId ?? ''}
+            onChange={(e) => setManagerId(e.target.value ? Number(e.target.value) : null)}
+            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100"
+          >
+            <option value="">Без менеджера</option>
+            {managers.map((manager) => <option key={manager.id} value={manager.id}>{manager.name}</option>)}
+          </select>
+          {managersError && <p className="text-xs text-rose-300 mt-1.5">{managersError}</p>}
+          {!managersError && managers.length === 0 && <p className="text-xs text-slate-500 mt-1.5">Активных менеджеров пока нет</p>}
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-slate-300 mb-1.5">Комиссия менеджера (%)</label>
+          <input
+            type="number"
+            min="0"
+            max="100"
+            step="0.01"
+            value={commissionPercent}
+            placeholder={managerId ? String(managers.find((manager) => manager.id === managerId)?.commission_percent_default ?? '') : 'По умолчанию'}
+            onChange={(e) => setCommissionPercent(e.target.value)}
+            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100"
+          />
+        </div>
       </div>
 
       {/* Кнопки */}

@@ -13,6 +13,8 @@ type Service interface {
 	UpdateClient(ctx context.Context, userID int, id int, req *UpdateClientRequest) (*ClientResponse, error)
 	DeleteClient(ctx context.Context, userID int, id int) error
 	GetKanbanBoard(ctx context.Context, userID int) (*KanbanBoard, error)
+	UpdateClientStage(ctx context.Context, userID int, id int, req *UpdateClientStageRequest) (*ClientResponse, error)
+	AssignClientManager(ctx context.Context, userID int, id int, req *AssignClientManagerRequest) (*ClientResponse, error)
 }
 
 // service implements Service
@@ -35,6 +37,12 @@ func (s *service) CreateClient(ctx context.Context, userID int, req *CreateClien
 	// Set default status if not provided
 	if req.Status == "" {
 		req.Status = StatusLead
+	}
+	if req.Funnel == "" {
+		req.Funnel = FunnelSales
+	}
+	if req.StageID == 0 {
+		req.StageID = 1
 	}
 
 	client, err := s.repo.CreateClient(ctx, userID, req)
@@ -93,6 +101,28 @@ func (s *service) UpdateClient(ctx context.Context, userID int, id int, req *Upd
 // DeleteClient deletes a client
 func (s *service) DeleteClient(ctx context.Context, userID int, id int) error {
 	return s.repo.DeleteClient(ctx, id, userID)
+}
+
+func (s *service) UpdateClientStage(ctx context.Context, userID int, id int, req *UpdateClientStageRequest) (*ClientResponse, error) {
+	if !IsValidStage(req.Funnel, req.StageID) {
+		return nil, fmt.Errorf("invalid stage_id for funnel %q", req.Funnel)
+	}
+	client, err := s.repo.UpdateClientStage(ctx, userID, id, req)
+	if err != nil {
+		return nil, err
+	}
+	return NewClientResponse(client), nil
+}
+
+func (s *service) AssignClientManager(ctx context.Context, userID int, id int, req *AssignClientManagerRequest) (*ClientResponse, error) {
+	if req.CommissionPercent != nil && (*req.CommissionPercent < 0 || *req.CommissionPercent > 100) {
+		return nil, fmt.Errorf("commission percent must be between 0 and 100")
+	}
+	client, err := s.repo.AssignClientManager(ctx, userID, id, req)
+	if err != nil {
+		return nil, err
+	}
+	return NewClientResponse(client), nil
 }
 
 // GetKanbanBoard retrieves clients grouped by status for kanban view

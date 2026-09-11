@@ -15,6 +15,7 @@ import (
 	appdb "github.com/Dominic-Talgatto/go-project/internal/db"
 	"github.com/Dominic-Talgatto/go-project/internal/document"
 	"github.com/Dominic-Talgatto/go-project/internal/employee"
+	"github.com/Dominic-Talgatto/go-project/internal/manager"
 	"github.com/Dominic-Talgatto/go-project/internal/middleware"
 	"github.com/Dominic-Talgatto/go-project/internal/monthclosure"
 	"github.com/Dominic-Talgatto/go-project/internal/plan"
@@ -89,6 +90,10 @@ func main() {
 	clientService := client.NewService(clientRepo)
 	clientHandler := client.NewHandler(clientService)
 
+	managerRepo := manager.NewRepository(db)
+	managerService := manager.NewService(managerRepo)
+	managerHandler := manager.NewHandler(managerService)
+
 	employeeRepo := employee.NewRepository(db)
 	employeeService := employee.NewService(employeeRepo)
 	employeeHandler := employee.NewHandler(employeeService)
@@ -149,6 +154,11 @@ func main() {
 	r.Route("/api/clients", func(r chi.Router) {
 		r.Use(middleware.Auth)
 		clientHandler.RegisterRoutes(r)
+	})
+
+	r.Route("/api/managers", func(r chi.Router) {
+		r.Use(middleware.Auth)
+		managerHandler.RegisterRoutes(r)
 	})
 
 	r.Route("/api/employees", func(r chi.Router) {

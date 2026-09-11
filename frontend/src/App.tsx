@@ -7,6 +7,7 @@ import Dashboard from './pages/Dashboard'
 import Transactions from './pages/Transactions'
 import ClientsPage from './pages/Clients/ClientsPage'
 import { EmployeesPage } from './pages/EmployeesPage'
+import { ManagersPage } from './pages/ManagersPage'
 import { SalariesPage } from './pages/SalariesPage'
 import { PlansPage } from './pages/Plan/PlansPage'
 import { DocumentsPage } from './pages/Plan/DocumentPage'
@@ -43,6 +44,7 @@ function AppRoutes() {
       <Route path="/transactions" element={<ProtectedRoute><Transactions /></ProtectedRoute>} />
       <Route path="/clients" element={<ProtectedRoute><ClientsPage /></ProtectedRoute>} />
       <Route path="/employees" element={<ProtectedRoute><EmployeesPage /></ProtectedRoute>} />
+      <Route path="/managers" element={<ProtectedRoute><ManagersPage /></ProtectedRoute>} />
       <Route path="/salaries" element={<ProtectedRoute><SalariesPage /></ProtectedRoute>} />
       <Route path="/plans" element={<ProtectedRoute><PlansPage /></ProtectedRoute>} />
       <Route path="/documents" element={<ProtectedRoute><DocumentsPage /></ProtectedRoute>} />

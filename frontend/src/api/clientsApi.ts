@@ -1,9 +1,14 @@
 // src/api/clientsApi.ts
 
 import axios, { type AxiosInstance } from 'axios';
-import type { Client, CreateClientRequest, UpdateClientRequest, KanbanBoard, ClientStatus } from '../types/client';
+import type { Client, CreateClientRequest, UpdateClientRequest, KanbanBoard, ClientStatus, Funnel } from '../types/client';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+const configuredApiUrl = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
+const API_BASE_URL = !configuredApiUrl
+  ? '/api'
+  : configuredApiUrl.endsWith('/api')
+    ? configuredApiUrl
+    : `${configuredApiUrl}/api`;
 
 type ServerClient = {
   id: number;
@@ -17,6 +22,10 @@ type ServerClient = {
   next_payment_date?: string;
   partner?: string;
   partner_commission?: number;
+  responsible_manager_id?: number;
+  commission_percent?: number;
+  funnel: Funnel;
+  stage_id: number;
   status: ClientStatus;
   created_at: string;
   updated_at: string;
@@ -35,6 +44,10 @@ function toClient(client: ServerClient): Client {
     nextPaymentDate: client.next_payment_date,
     partner: client.partner,
     partnerCommission: client.partner_commission,
+    responsibleManagerId: client.responsible_manager_id,
+    commissionPercent: client.commission_percent,
+    funnel: client.funnel,
+    stageId: client.stage_id,
     status: client.status,
     createdAt: client.created_at,
     updatedAt: client.updated_at,
@@ -53,6 +66,8 @@ function toServerRequest(data: CreateClientRequest | UpdateClientRequest) {
     next_payment_date: data.nextPaymentDate,
     partner: data.partner,
     partner_commission: data.partnerCommission,
+    funnel: data.funnel,
+    stage_id: data.stageId,
     status: data.status,
   };
 }
@@ -132,6 +147,22 @@ class ClientsApiClient {
    */
   async deleteClient(id: number): Promise<void> {
     await this.client.delete(`/${id}`);
+  }
+
+  async updateClientStage(id: number, funnel: Funnel, stageId: number): Promise<Client> {
+    const response = await this.client.patch<ServerClient>(`/${id}/stage`, {
+      funnel,
+      stage_id: stageId,
+    });
+    return toClient(response.data);
+  }
+
+  async assignManager(id: number, managerId: number | null, commissionPercent?: number): Promise<Client> {
+    const response = await this.client.patch<ServerClient>(`/${id}/manager`, {
+      manager_id: managerId,
+      commission_percent: commissionPercent,
+    });
+    return toClient(response.data);
   }
 
   /**

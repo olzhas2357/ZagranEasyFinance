@@ -26,6 +26,8 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Get("/kanban/board", h.GetKanbanBoard)
 	r.Get("/{id}", h.GetClient)
 	r.Patch("/{id}", h.UpdateClient)
+	r.Patch("/{id}/stage", h.UpdateClientStage)
+	r.Patch("/{id}/manager", h.AssignClientManager)
 	r.Delete("/{id}", h.DeleteClient)
 }
 
@@ -176,6 +178,56 @@ func (h *Handler) DeleteClient(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) UpdateClientStage(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r.Context())
+	if userID == 0 {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		return
+	}
+	var req UpdateClientStageRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	client, err := h.service.UpdateClientStage(r.Context(), userID, id, &req)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(client)
+}
+
+func (h *Handler) AssignClientManager(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r.Context())
+	if userID == 0 {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		return
+	}
+	var req AssignClientManagerRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	client, err := h.service.AssignClientManager(r.Context(), userID, id, &req)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(client)
 }
 
 // GetKanbanBoard retrieves clients grouped by status for kanban view

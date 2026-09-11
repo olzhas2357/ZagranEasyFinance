@@ -18,6 +18,8 @@ type Repository interface {
 	UpdateClient(ctx context.Context, id int, userID int, req *UpdateClientRequest) (*Client, error)
 	DeleteClient(ctx context.Context, id int, userID int) error
 	GetClientsByStatus(ctx context.Context, userID int, status ClientStatus) ([]*Client, error)
+	UpdateClientStage(ctx context.Context, userID int, id int, req *UpdateClientStageRequest) (*Client, error)
+	AssignClientManager(ctx context.Context, userID int, id int, req *AssignClientManagerRequest) (*Client, error)
 }
 
 // repository implements Repository
@@ -45,6 +47,8 @@ func (r *repository) CreateClient(ctx context.Context, userID int, req *CreateCl
 		Partner:            req.Partner,
 		PartnerCommission:  req.PartnerCommission,
 		ManagerID:          req.ManagerID,
+		Funnel:             req.Funnel,
+		StageID:            req.StageID,
 		Status:             req.Status,
 		CreatedAt:          time.Now(),
 		UpdatedAt:          time.Now(),
@@ -53,8 +57,8 @@ func (r *repository) CreateClient(ctx context.Context, userID int, req *CreateCl
 	query := `
 		INSERT INTO clients (user_id, name, phone, email, service, contract_amount,
 		                     initial_deposit, initial_deposit_date, next_payment_date,
-		                     partner, partner_commission, manager_id, status, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+		                     partner, partner_commission, manager_id, funnel, stage_id, status, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 		RETURNING id
 	`
 
@@ -62,7 +66,7 @@ func (r *repository) CreateClient(ctx context.Context, userID int, req *CreateCl
 		client.UserID, client.Name, client.Phone, client.Email, client.Service,
 		client.ContractAmount, client.InitialDeposit, client.InitialDepositDate,
 		client.NextPaymentDate, client.Partner, client.PartnerCommission,
-		client.ManagerID, client.Status, client.CreatedAt, client.UpdatedAt,
+		client.ManagerID, client.Funnel, client.StageID, client.Status, client.CreatedAt, client.UpdatedAt,
 	).Scan(&client.ID)
 
 	if err != nil {
@@ -79,7 +83,7 @@ func (r *repository) GetClientByID(ctx context.Context, id int, userID int) (*Cl
 	query := `
 		SELECT id, user_id, name, phone, email, service, contract_amount,
 		       initial_deposit, initial_deposit_date, next_payment_date,
-		       partner, partner_commission, manager_id, status, created_at, updated_at
+		       partner, partner_commission, manager_id, responsible_manager_id, commission_percent, funnel, stage_id, status, created_at, updated_at
 		FROM clients
 		WHERE id = $1 AND user_id = $2
 	`
@@ -88,7 +92,7 @@ func (r *repository) GetClientByID(ctx context.Context, id int, userID int) (*Cl
 		&client.ID, &client.UserID, &client.Name, &client.Phone, &client.Email,
 		&client.Service, &client.ContractAmount, &client.InitialDeposit,
 		&client.InitialDepositDate, &client.NextPaymentDate, &client.Partner,
-		&client.PartnerCommission, &client.ManagerID, &client.Status,
+		&client.PartnerCommission, &client.ManagerID, &client.ResponsibleManagerID, &client.CommissionPercent, &client.Funnel, &client.StageID, &client.Status,
 		&client.CreatedAt, &client.UpdatedAt,
 	)
 
@@ -111,7 +115,7 @@ func (r *repository) GetClients(ctx context.Context, userID int, filter *ClientF
 	query := `
 		SELECT id, user_id, name, phone, email, service, contract_amount,
 		       initial_deposit, initial_deposit_date, next_payment_date,
-		       partner, partner_commission, manager_id, status, created_at, updated_at
+		       partner, partner_commission, manager_id, responsible_manager_id, commission_percent, funnel, stage_id, status, created_at, updated_at
 		FROM clients
 		WHERE user_id = $1
 	`
@@ -141,7 +145,7 @@ func (r *repository) GetClients(ctx context.Context, userID int, filter *ClientF
 			&client.ID, &client.UserID, &client.Name, &client.Phone, &client.Email,
 			&client.Service, &client.ContractAmount, &client.InitialDeposit,
 			&client.InitialDepositDate, &client.NextPaymentDate, &client.Partner,
-			&client.PartnerCommission, &client.ManagerID, &client.Status,
+			&client.PartnerCommission, &client.ManagerID, &client.ResponsibleManagerID, &client.CommissionPercent, &client.Funnel, &client.StageID, &client.Status,
 			&client.CreatedAt, &client.UpdatedAt,
 		)
 		if err != nil {
@@ -224,7 +228,7 @@ func (r *repository) UpdateClient(ctx context.Context, id int, userID int, req *
 		WHERE id = $2 AND user_id = $1
 		RETURNING id, user_id, name, phone, email, service, contract_amount,
 		          initial_deposit, initial_deposit_date, next_payment_date,
-		          partner, partner_commission, manager_id, status, created_at, updated_at
+		          partner, partner_commission, manager_id, responsible_manager_id, commission_percent, funnel, stage_id, status, created_at, updated_at
 	`, strings.Join(updates, ", "))
 
 	client := &Client{}
@@ -232,7 +236,7 @@ func (r *repository) UpdateClient(ctx context.Context, id int, userID int, req *
 		&client.ID, &client.UserID, &client.Name, &client.Phone, &client.Email,
 		&client.Service, &client.ContractAmount, &client.InitialDeposit,
 		&client.InitialDepositDate, &client.NextPaymentDate, &client.Partner,
-		&client.PartnerCommission, &client.ManagerID, &client.Status,
+		&client.PartnerCommission, &client.ManagerID, &client.ResponsibleManagerID, &client.CommissionPercent, &client.Funnel, &client.StageID, &client.Status,
 		&client.CreatedAt, &client.UpdatedAt,
 	)
 
@@ -267,7 +271,7 @@ func (r *repository) GetClientsByStatus(ctx context.Context, userID int, status 
 	query := `
 		SELECT id, user_id, name, phone, email, service, contract_amount,
 		       initial_deposit, initial_deposit_date, next_payment_date,
-		       partner, partner_commission, manager_id, status, created_at, updated_at
+		       partner, partner_commission, manager_id, responsible_manager_id, commission_percent, funnel, stage_id, status, created_at, updated_at
 		FROM clients
 		WHERE user_id = $1 AND status = $2
 		ORDER BY created_at DESC
@@ -286,7 +290,7 @@ func (r *repository) GetClientsByStatus(ctx context.Context, userID int, status 
 			&client.ID, &client.UserID, &client.Name, &client.Phone, &client.Email,
 			&client.Service, &client.ContractAmount, &client.InitialDeposit,
 			&client.InitialDepositDate, &client.NextPaymentDate, &client.Partner,
-			&client.PartnerCommission, &client.ManagerID, &client.Status,
+			&client.PartnerCommission, &client.ManagerID, &client.ResponsibleManagerID, &client.CommissionPercent, &client.Funnel, &client.StageID, &client.Status,
 			&client.CreatedAt, &client.UpdatedAt,
 		)
 		if err != nil {
@@ -296,4 +300,84 @@ func (r *repository) GetClientsByStatus(ctx context.Context, userID int, status 
 	}
 
 	return clients, rows.Err()
+}
+
+func (r *repository) UpdateClientStage(ctx context.Context, userID int, id int, req *UpdateClientStageRequest) (*Client, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to begin stage update: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	var fromFunnel Funnel
+	var fromStage int
+	var client Client
+	if err := tx.QueryRow(ctx, "SELECT funnel, stage_id FROM clients WHERE id = $1 AND user_id = $2", id, userID).Scan(&fromFunnel, &fromStage); err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, fmt.Errorf("client not found")
+		}
+		return nil, fmt.Errorf("failed to read previous client stage: %w", err)
+	}
+	query := `
+		UPDATE clients
+		SET funnel = $3, stage_id = $4, updated_at = NOW()
+		WHERE id = $1 AND user_id = $2
+		RETURNING id, user_id, name, phone, email, service, contract_amount,
+		          initial_deposit, initial_deposit_date, next_payment_date,
+		          partner, partner_commission, manager_id, responsible_manager_id, commission_percent, funnel, stage_id, status,
+		          created_at, updated_at`
+	err = tx.QueryRow(ctx, query, id, userID, req.Funnel, req.StageID).Scan(
+		&client.ID, &client.UserID, &client.Name, &client.Phone, &client.Email,
+		&client.Service, &client.ContractAmount, &client.InitialDeposit,
+		&client.InitialDepositDate, &client.NextPaymentDate, &client.Partner,
+		&client.PartnerCommission, &client.ManagerID, &client.ResponsibleManagerID, &client.CommissionPercent, &client.Funnel, &client.StageID,
+		&client.Status, &client.CreatedAt, &client.UpdatedAt,
+	)
+	if err == pgx.ErrNoRows {
+		return nil, fmt.Errorf("client not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to update client stage: %w", err)
+	}
+
+	_, err = tx.Exec(ctx, `INSERT INTO clients_stage_history
+		(client_id, from_funnel, from_stage, to_funnel, to_stage, changed_by)
+		VALUES ($1, $2, $3, $4, $5, $6)`, id, fromFunnel, fromStage, req.Funnel, req.StageID, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to record stage history: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("failed to commit stage update: %w", err)
+	}
+	return &client, nil
+}
+
+func (r *repository) AssignClientManager(ctx context.Context, userID int, id int, req *AssignClientManagerRequest) (*Client, error) {
+	var client Client
+	query := `
+		UPDATE clients AS c
+		SET responsible_manager_id = $3, commission_percent = $4, updated_at = NOW()
+		WHERE c.id = $1 AND c.user_id = $2
+		  AND ($3::int IS NULL OR EXISTS (
+			SELECT 1 FROM managers m WHERE m.id = $3 AND m.user_id = $2
+		  ))
+		RETURNING c.id, c.user_id, c.name, c.phone, c.email, c.service, c.contract_amount,
+		          c.initial_deposit, c.initial_deposit_date, c.next_payment_date,
+		          c.partner, c.partner_commission, c.manager_id, c.responsible_manager_id,
+		          c.commission_percent, c.funnel, c.stage_id, c.status, c.created_at, c.updated_at`
+	err := r.db.QueryRow(ctx, query, id, userID, req.ManagerID, req.CommissionPercent).Scan(
+		&client.ID, &client.UserID, &client.Name, &client.Phone, &client.Email,
+		&client.Service, &client.ContractAmount, &client.InitialDeposit,
+		&client.InitialDepositDate, &client.NextPaymentDate, &client.Partner,
+		&client.PartnerCommission, &client.ManagerID, &client.ResponsibleManagerID,
+		&client.CommissionPercent, &client.Funnel, &client.StageID, &client.Status,
+		&client.CreatedAt, &client.UpdatedAt,
+	)
+	if err == pgx.ErrNoRows {
+		return nil, fmt.Errorf("client or manager not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to assign client manager: %w", err)
+	}
+	return &client, nil
 }
