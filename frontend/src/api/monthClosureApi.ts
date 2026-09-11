@@ -9,12 +9,19 @@ import type {
   MonthClosureFilter,
 } from '../types/monthclosure';
 
+const configuredApiUrl = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
+const API_BASE_URL = !configuredApiUrl
+  ? '/api'
+  : configuredApiUrl.endsWith('/api')
+    ? configuredApiUrl
+    : `${configuredApiUrl}/api`;
+
 class MonthClosureApiClient {
   private api: AxiosInstance;
 
   constructor() {
     this.api = axios.create({
-      baseURL: '/api/month-closures',
+      baseURL: `${API_BASE_URL}/month-closures`,
       headers: {
         'Content-Type': 'application/json',
       },

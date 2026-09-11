@@ -3,12 +3,19 @@
 import axios, { type AxiosInstance } from 'axios';
 import type { CreateDocumentRequest, UpdateDocumentRequest, DocumentResponse, DocumentFilter } from '../types/document';
 
+const configuredApiUrl = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
+const API_BASE_URL = !configuredApiUrl
+  ? '/api'
+  : configuredApiUrl.endsWith('/api')
+    ? configuredApiUrl
+    : `${configuredApiUrl}/api`;
+
 class DocumentsApiClient {
   private api: AxiosInstance;
 
   constructor() {
     this.api = axios.create({
-      baseURL: '/api/documents',
+      baseURL: `${API_BASE_URL}/documents`,
       headers: {
         'Content-Type': 'application/json',
       },
