@@ -19,43 +19,43 @@ func NewRepository(db *pgxpool.Pool) *Repository {
 
 func (r *Repository) Create(ctx context.Context, t *Transaction) error {
 	query := `
-	INSERT INTO transactions (user_id, amount, type, category, description, date, source)
-	VALUES ($1, $2, $3, $4, $5, $6, $7)
+	INSERT INTO transactions (user_id, amount, type, category, description, date, source, client_id)
+	VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 	RETURNING id, created_at`
 	return r.db.QueryRow(ctx, query,
-		t.UserID, t.Amount, t.Type, t.Category, t.Description, t.Date, t.Source,
+		t.UserID, t.Amount, t.Type, t.Category, t.Description, t.Date, t.Source, t.ClientID,
 	).Scan(&t.ID, &t.CreatedAt)
 }
 
 func (r *Repository) List(ctx context.Context, f Filter) ([]Transaction, int, error) {
 	args := []interface{}{f.UserID}
-	conditions := []string{"user_id = $1"}
+	conditions := []string{"t.user_id = $1"}
 	argIdx := 2
 
 	if f.Type != "" {
-		conditions = append(conditions, fmt.Sprintf("type = $%d", argIdx))
+		conditions = append(conditions, fmt.Sprintf("t.type = $%d", argIdx))
 		args = append(args, f.Type)
 		argIdx++
 	}
 	if f.Category != "" {
-		conditions = append(conditions, fmt.Sprintf("category = $%d", argIdx))
+		conditions = append(conditions, fmt.Sprintf("t.category = $%d", argIdx))
 		args = append(args, f.Category)
 		argIdx++
 	}
 	if f.DateFrom != "" {
-		conditions = append(conditions, fmt.Sprintf("date >= $%d", argIdx))
+		conditions = append(conditions, fmt.Sprintf("t.date >= $%d", argIdx))
 		args = append(args, f.DateFrom)
 		argIdx++
 	}
 	if f.DateTo != "" {
-		conditions = append(conditions, fmt.Sprintf("date <= $%d", argIdx))
+		conditions = append(conditions, fmt.Sprintf("t.date <= $%d", argIdx))
 		args = append(args, f.DateTo)
 		argIdx++
 	}
 
 	where := strings.Join(conditions, " AND ")
 
-	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM transactions WHERE %s", where)
+	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM transactions t WHERE %s", where)
 	var total int
 	if err := r.db.QueryRow(ctx, countQuery, args...).Scan(&total); err != nil {
 		return nil, 0, err
@@ -71,10 +71,11 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Transaction, int, er
 
 	dataArgs := append(args, f.PageSize, offset)
 	dataQuery := fmt.Sprintf(`
-	SELECT id, user_id, amount, type, category, description, date, source, created_at
-	FROM transactions
+	SELECT t.id, t.user_id, t.amount, t.type, t.category, t.description,
+	       t.client_id, c.name, t.date, t.source, t.created_at
+	FROM transactions t LEFT JOIN clients c ON c.id = t.client_id AND c.user_id = t.user_id
 	WHERE %s
-	ORDER BY date DESC
+	ORDER BY t.date DESC, t.id DESC
 	LIMIT $%d OFFSET $%d`, where, argIdx, argIdx+1)
 
 	rows, err := r.db.Query(ctx, dataQuery, dataArgs...)
@@ -88,7 +89,7 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Transaction, int, er
 		var t Transaction
 		if err := rows.Scan(
 			&t.ID, &t.UserID, &t.Amount, &t.Type,
-			&t.Category, &t.Description, &t.Date, &t.Source, &t.CreatedAt,
+			&t.Category, &t.Description, &t.ClientID, &t.ClientName, &t.Date, &t.Source, &t.CreatedAt,
 		); err != nil {
 			return nil, 0, err
 		}
@@ -99,12 +100,14 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Transaction, int, er
 
 func (r *Repository) GetByID(ctx context.Context, id, userID int) (*Transaction, error) {
 	query := `
-	SELECT id, user_id, amount, type, category, description, date, source, created_at
-	FROM transactions WHERE id = $1 AND user_id = $2`
+	SELECT t.id, t.user_id, t.amount, t.type, t.category, t.description,
+	       t.client_id, c.name, t.date, t.source, t.created_at
+	FROM transactions t LEFT JOIN clients c ON c.id = t.client_id AND c.user_id = t.user_id
+	WHERE t.id = $1 AND t.user_id = $2`
 	var t Transaction
 	err := r.db.QueryRow(ctx, query, id, userID).Scan(
 		&t.ID, &t.UserID, &t.Amount, &t.Type,
-		&t.Category, &t.Description, &t.Date, &t.Source, &t.CreatedAt,
+		&t.Category, &t.Description, &t.ClientID, &t.ClientName, &t.Date, &t.Source, &t.CreatedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -115,12 +118,18 @@ func (r *Repository) GetByID(ctx context.Context, id, userID int) (*Transaction,
 func (r *Repository) Update(ctx context.Context, t *Transaction) error {
 	query := `
 	UPDATE transactions
-	SET amount=$1, type=$2, category=$3, description=$4, date=$5
-	WHERE id=$6 AND user_id=$7
+	SET amount=$1, type=$2, category=$3, description=$4, date=$5, client_id=$6
+	WHERE id=$7 AND user_id=$8
 	RETURNING created_at`
 	return r.db.QueryRow(ctx, query,
-		t.Amount, t.Type, t.Category, t.Description, t.Date, t.ID, t.UserID,
+		t.Amount, t.Type, t.Category, t.Description, t.Date, t.ClientID, t.ID, t.UserID,
 	).Scan(&t.CreatedAt)
+}
+
+func (r *Repository) ClientBelongsToAccount(ctx context.Context, userID, clientID int) (bool, error) {
+	var exists bool
+	err := r.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM clients WHERE id = $1 AND user_id = $2)`, clientID, userID).Scan(&exists)
+	return exists, err
 }
 
 func (r *Repository) Delete(ctx context.Context, id, userID int) error {

@@ -1,5 +1,6 @@
 const CATEGORY_COLORS: Record<string, string> = {
   Продажи: 'bg-emerald-500/20 text-emerald-300',
+	'Оплата клиента': 'bg-emerald-500/20 text-emerald-300',
   Услуги: 'bg-teal-500/20 text-teal-300',
   Офис: 'bg-sky-500/20 text-sky-300',
   Аренда: 'bg-blue-500/20 text-blue-300',

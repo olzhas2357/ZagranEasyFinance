@@ -4,7 +4,20 @@ export interface DashboardSummary {
   total_income: number
   total_expenses: number
   profit: number
+	total_clients: number
+	completed_sales: number
+	sales_amount: number
+	client_revenue: number
   period: string
+}
+
+export interface SalesPerformance {
+	manager_id: number
+	manager_name: string
+	client_count: number
+	completed_sales: number
+	sales_amount: number
+	client_revenue: number
 }
 
 export interface CategoryBreakdown {
@@ -35,5 +48,7 @@ export const dashboardApi = {
 
   cashflow: (params?: DateRangeParams & { granularity?: string }) =>
     api.get<CashFlowPoint[]>('/dashboard/cashflow', { params }),
+
+	salesPerformance: () => api.get<SalesPerformance[]>('/dashboard/sales-performance'),
 
 }

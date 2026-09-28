@@ -74,6 +74,9 @@ func main() {
 	if err := appdb.EnsureAccessControlSchema(context.Background(), db); err != nil {
 		log.Fatalf("could not initialize access-control schema: %v", err)
 	}
+	if err := appdb.EnsureTransactionClientSchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize client-payment schema: %v", err)
+	}
 
 	// Repositories
 	userRepo := user.NewRepository(db)
@@ -218,6 +221,7 @@ func main() {
 		r.With(middleware.RequireResource("dashboard")).Get("/api/dashboard/summary", dashHandler.Summary)
 		r.With(middleware.RequireResource("dashboard")).Get("/api/dashboard/breakdown", dashHandler.Breakdown)
 		r.With(middleware.RequireResource("dashboard")).Get("/api/dashboard/cashflow", dashHandler.CashFlow)
+		r.With(middleware.RequireResource("dashboard")).Get("/api/dashboard/sales-performance", dashHandler.SalesPerformance)
 
 	})
 

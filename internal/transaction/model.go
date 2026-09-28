@@ -19,6 +19,8 @@ type Transaction struct {
 	Type        Type      `json:"type"`
 	Category    string    `json:"category"`
 	Description string    `json:"description"`
+	ClientID    *int      `json:"client_id,omitempty"`
+	ClientName  *string   `json:"client_name,omitempty"`
 	Date        time.Time `json:"date"`
 	Source      Source    `json:"source"`
 	CreatedAt   time.Time `json:"created_at"`
@@ -30,6 +32,7 @@ type CreateRequest struct {
 	Category    string  `json:"category"`
 	Description string  `json:"description"`
 	Date        string  `json:"date"`
+	ClientID    *int    `json:"client_id,omitempty"`
 }
 
 type UpdateRequest struct {
@@ -38,6 +41,7 @@ type UpdateRequest struct {
 	Category    *string  `json:"category,omitempty"`
 	Description *string  `json:"description,omitempty"`
 	Date        *string  `json:"date,omitempty"`
+	ClientID    *int     `json:"client_id,omitempty"`
 }
 
 type Filter struct {

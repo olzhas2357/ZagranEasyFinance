@@ -7,6 +7,8 @@ export interface Transaction {
   type: 'income' | 'expense'
   category: string
   description: string
+	client_id?: number
+	client_name?: string
   date: string
   source: 'manual'
   created_at: string
@@ -27,6 +29,7 @@ export interface CreateTransactionData {
   category?: string
   description: string
   date: string
+	client_id?: number
 }
 
 export const transactionsApi = {

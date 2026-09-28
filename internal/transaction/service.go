@@ -25,9 +25,26 @@ func (s *Service) Create(ctx context.Context, userID int, req CreateRequest) (*T
 	if req.Type != TypeIncome && req.Type != TypeExpense {
 		return nil, errors.New("type must be income or expense")
 	}
+	if req.ClientID != nil {
+		if *req.ClientID <= 0 {
+			req.ClientID = nil
+		} else {
+			if req.Type != TypeIncome {
+				return nil, errors.New("client payment must be an income transaction")
+			}
+			exists, err := s.repo.ClientBelongsToAccount(ctx, userID, *req.ClientID)
+			if err != nil || !exists {
+				return nil, errors.New("client not found")
+			}
+			req.Category = "Оплата клиента"
+		}
+	}
 	category := req.Category
 	if category == "" {
 		category = "Other"
+	}
+	if category == "Оплата клиента" && req.ClientID == nil {
+		return nil, errors.New("select a client for a client payment")
 	}
 
 	t := &Transaction{
@@ -36,6 +53,7 @@ func (s *Service) Create(ctx context.Context, userID int, req CreateRequest) (*T
 		Type:        req.Type,
 		Category:    category,
 		Description: req.Description,
+		ClientID:    req.ClientID,
 		Date:        date,
 		Source:      SourceManual,
 	}
@@ -82,6 +100,26 @@ func (s *Service) Update(ctx context.Context, id, userID int, req UpdateRequest)
 			return nil, errors.New("invalid date format, use YYYY-MM-DD")
 		}
 		t.Date = date
+	}
+	if req.ClientID != nil {
+		if *req.ClientID == 0 {
+			t.ClientID = nil
+		} else {
+			exists, err := s.repo.ClientBelongsToAccount(ctx, userID, *req.ClientID)
+			if err != nil || !exists {
+				return nil, errors.New("client not found")
+			}
+			clientID := *req.ClientID
+			t.ClientID = &clientID
+			t.Type = TypeIncome
+			t.Category = "Оплата клиента"
+		}
+	}
+	if t.Type == TypeExpense {
+		t.ClientID = nil
+	}
+	if t.Category == "Оплата клиента" && t.ClientID == nil {
+		return nil, errors.New("select a client for a client payment")
 	}
 	if err := s.repo.Update(ctx, t); err != nil {
 		return nil, err

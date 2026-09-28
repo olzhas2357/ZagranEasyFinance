@@ -4,12 +4,13 @@ import { transactionsApi, type Transaction } from '../api/transactions'
 import CategoryBadge from '../components/CategoryBadge'
 import { Plus, Trash2, Pencil, Loader2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { format } from 'date-fns'
+import { clientsApi } from '../api/clientsApi'
 
 function fmt(n: number) {
   return new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT' }).format(n)
 }
 
-const CATEGORIES = ['Продажи', 'Услуги', 'Офис', 'Аренда', 'Коммунальные услуги', 'Зарплата', 'Оборудование', 'Маркетинг', 'Транспорт', 'Налоги', 'Прочее']
+const CATEGORIES = ['Оплата клиента', 'Продажи', 'Услуги', 'Офис', 'Аренда', 'Коммунальные услуги', 'Зарплата', 'Оборудование', 'Маркетинг', 'Транспорт', 'Налоги', 'Прочее']
 
 interface TxFormData {
   amount: string
@@ -17,6 +18,7 @@ interface TxFormData {
   category: string
   description: string
   date: string
+	client_id: string
 }
 
 const emptyForm: TxFormData = {
@@ -25,6 +27,7 @@ const emptyForm: TxFormData = {
   category: 'Прочее',
   description: '',
   date: new Date().toISOString().slice(0, 10),
+	client_id: '',
 }
 
 export default function Transactions() {
@@ -34,11 +37,17 @@ export default function Transactions() {
   const [showModal, setShowModal] = useState(false)
   const [editTx, setEditTx] = useState<Transaction | null>(null)
   const [form, setForm] = useState<TxFormData>(emptyForm)
+	const { data: clients = [] } = useQuery({
+		queryKey: ['clients', 'transaction-payment'],
+		queryFn: () => clientsApi.getClients(),
+		staleTime: 30_000,
+	})
 
   const refreshDashboard = () => {
     qc.invalidateQueries({ queryKey: ['summary'] })
     qc.invalidateQueries({ queryKey: ['breakdown'] })
     qc.invalidateQueries({ queryKey: ['cashflow'] })
+		qc.invalidateQueries({ queryKey: ['sales-performance'] })
   }
 
   const { data, isLoading } = useQuery({
@@ -53,6 +62,7 @@ export default function Transactions() {
       category: d.category,
       description: d.description,
       date: d.date,
+		client_id: d.client_id ? Number(d.client_id) : undefined,
     }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['transactions'] }); refreshDashboard(); closeModal() },
   })
@@ -64,6 +74,7 @@ export default function Transactions() {
       category: d.category,
       description: d.description,
       date: d.date,
+		client_id: d.client_id ? Number(d.client_id) : 0,
     }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['transactions'] }); refreshDashboard(); closeModal() },
   })
@@ -82,6 +93,7 @@ export default function Transactions() {
       category: tx.category,
       description: tx.description,
       date: tx.date.slice(0, 10),
+		client_id: tx.client_id?.toString() || '',
     })
     setShowModal(true)
   }
@@ -177,6 +189,7 @@ export default function Transactions() {
                 <th className="px-6 py-3 text-left">Дата</th>
                 <th className="px-6 py-3 text-left">Описание</th>
                 <th className="px-6 py-3 text-left">Категория</th>
+				<th className="px-6 py-3 text-left">Клиент</th>
                 <th className="px-6 py-3 text-left">Тип</th>
                 <th className="px-6 py-3 text-right">Сумма</th>
                 <th className="px-6 py-3 text-left">Источник</th>
@@ -193,6 +206,7 @@ export default function Transactions() {
                   <td className="px-6 py-3.5">
                     <CategoryBadge category={tx.category} />
                   </td>
+				  <td className="px-6 py-3.5 text-slate-300">{tx.client_name || '—'}</td>
                   <td className="px-6 py-3.5">
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
                       tx.type === 'income'
@@ -275,7 +289,15 @@ export default function Transactions() {
                   <label className="block text-xs text-slate-400 mb-1">Тип</label>
                   <select
                     value={form.type}
-                    onChange={e => setForm(f => ({ ...f, type: e.target.value as any }))}
+					onChange={e => {
+					  const type = e.target.value as 'income' | 'expense'
+					  setForm(f => ({
+						...f,
+						type,
+						client_id: type === 'expense' ? '' : f.client_id,
+						category: type === 'expense' && f.category === 'Оплата клиента' ? 'Прочее' : f.category,
+					  }))
+					}}
                     className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm"
                   >
                     <option value="expense">Расход</option>
@@ -283,6 +305,29 @@ export default function Transactions() {
                   </select>
                 </div>
               </div>
+
+			  <div>
+				<label className="block text-xs text-slate-400 mb-1">Оплата от клиента</label>
+				<select
+				  required={form.category === 'Оплата клиента'}
+				  value={form.client_id}
+				  onChange={e => {
+					const selected = clients.find(client => client.id === Number(e.target.value))
+					setForm(f => ({
+					  ...f,
+					  client_id: e.target.value,
+					  type: e.target.value ? 'income' : f.type,
+					  category: e.target.value ? 'Оплата клиента' : f.category,
+					  description: e.target.value && !f.description ? `Оплата от клиента ${selected?.name || ''}` : f.description,
+					}))
+				  }}
+				  className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm"
+				>
+				  <option value="">Не связано с клиентом</option>
+				  {clients.map(client => <option key={client.id} value={client.id}>{client.name}{client.phone ? ` — ${client.phone}` : ''}</option>)}
+				</select>
+				<p className="text-xs text-slate-500 mt-1">Выберите клиента — операция станет доходом и попадёт в его оплаты. Не добавляйте первоначальный взнос повторно, если он уже указан в карточке клиента.</p>
+			  </div>
 
               <div>
                 <label className="block text-xs text-slate-400 mb-1">Описание</label>
@@ -301,7 +346,7 @@ export default function Transactions() {
                   <label className="block text-xs text-slate-400 mb-1">Категория</label>
                   <select
                     value={form.category}
-                    onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
+					onChange={e => setForm(f => ({ ...f, category: e.target.value, type: e.target.value === 'Оплата клиента' ? 'income' : f.type }))}
                     className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm"
                   >
                     {CATEGORIES.map(c => <option key={c}>{c}</option>)}

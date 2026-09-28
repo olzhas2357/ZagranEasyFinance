@@ -40,3 +40,12 @@ func (h *Handler) CashFlow(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, value)
 }
+
+func (h *Handler) SalesPerformance(w http.ResponseWriter, r *http.Request) {
+	value, err := h.repo.SalesPerformance(r.Context(), middleware.GetAccountID(r.Context()))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, value)
+}
