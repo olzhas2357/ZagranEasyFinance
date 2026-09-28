@@ -78,6 +78,7 @@ class ClientsApiClient {
   constructor() {
     this.client = axios.create({
       baseURL: `${API_BASE_URL}/clients`,
+	  timeout: 15_000,
       headers: {
         'Content-Type': 'application/json',
       },

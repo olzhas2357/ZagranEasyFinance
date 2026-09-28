@@ -24,7 +24,7 @@ export default function Login() {
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         if (!err.response) {
-          setError('Сервер недоступен. Проверьте VITE_API_URL в настройках Vercel.')
+		  setError('Backend временно недоступен. Проверьте статус и логи сервиса в Railway.')
         } else if (err.response.status === 401) {
           setError('Неверный логин или пароль')
         } else if (err.response.status === 404) {
