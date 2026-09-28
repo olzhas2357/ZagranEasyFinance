@@ -13,23 +13,30 @@ import {
   LockKeyhole,
   LogOut,
   Zap,
+	ShieldCheck,
 } from 'lucide-react'
 
 const NAV = [
-  { to: '/dashboard', icon: LayoutDashboard, label: 'Обзор' },
-  { to: '/transactions', icon: ArrowLeftRight, label: 'Операции' },
-  { to: '/clients', icon: Users, label: 'Клиенты' },
-  { to: '/employees', icon: UserRound, label: 'Сотрудники' },
-  { to: '/managers', icon: UserRoundCog, label: 'Менеджеры' },
-  { to: '/salaries', icon: Wallet, label: 'Зарплаты' },
-  { to: '/plans', icon: CalendarRange, label: 'План и контроль' },
-  { to: '/documents', icon: FileText, label: 'Документы' },
-  { to: '/month-closure', icon: LockKeyhole, label: 'Закрытие месяца' },
+	{ to: '/dashboard', icon: LayoutDashboard, label: 'Обзор', resource: 'dashboard' },
+	{ to: '/transactions', icon: ArrowLeftRight, label: 'Операции', resource: 'transactions' },
+	{ to: '/clients', icon: Users, label: 'Клиенты', resource: 'clients' },
+	{ to: '/employees', icon: UserRound, label: 'Сотрудники', resource: 'employees' },
+	{ to: '/managers', icon: UserRoundCog, label: 'Менеджеры', resource: 'managers' },
+	{ to: '/salaries', icon: Wallet, label: 'Зарплаты', resource: 'salaries' },
+	{ to: '/plans', icon: CalendarRange, label: 'План и контроль', resource: 'plans' },
+	{ to: '/documents', icon: FileText, label: 'Документы', resource: 'documents' },
+	{ to: '/month-closure', icon: LockKeyhole, label: 'Закрытие месяца', resource: 'month_closures' },
 ]
+
+const ROLE_LABELS: Record<string, string> = {
+	owner: 'Владелец', admin: 'Администратор', director: 'Директор',
+	operations_director: 'Операционный директор', sales_head: 'РОП',
+	manager: 'Менеджер', accountant: 'Бухгалтер', viewer: 'Наблюдатель',
+}
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
-  const { logout } = useAuth()
+	const { logout, user, can, canManageTeam } = useAuth()
   const navigate = useNavigate()
 
   return (
@@ -46,7 +53,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="flex-1 px-3 py-2 space-y-0.5">
-          {NAV.map(({ to, icon: Icon, label }) => {
+			{NAV.filter(item => can(item.resource)).map(({ to, icon: Icon, label }) => {
             const active = pathname.startsWith(to)
             return (
               <Link
@@ -63,9 +70,15 @@ export default function Layout({ children }: { children: ReactNode }) {
               </Link>
             )
           })}
+			{canManageTeam && <Link to="/users" className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${pathname.startsWith('/users') ? 'bg-blue-600/20 text-blue-300 border border-blue-500/20' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'}`}><ShieldCheck size={18}/>Пользователи</Link>}
         </nav>
 
         <div className="p-3 border-t border-slate-800">
+			<div className="px-3 py-2 mb-1 min-w-0">
+				<div className="text-sm font-medium text-slate-200 truncate">{user?.first_name} {user?.last_name}</div>
+				<div className="text-xs text-slate-500 truncate">{user?.company_name}</div>
+				<div className="text-xs text-blue-400 mt-0.5">{user ? ROLE_LABELS[user.role] || user.role : ''}</div>
+			</div>
           <button
             onClick={() => { logout(); navigate('/login') }}
             className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-400 hover:text-red-400 hover:bg-red-500/10 transition-all"

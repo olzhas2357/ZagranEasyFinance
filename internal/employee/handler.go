@@ -30,7 +30,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 
 // CreateEmployee creates a new employee
 func (h *Handler) CreateEmployee(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -55,7 +55,7 @@ func (h *Handler) CreateEmployee(w http.ResponseWriter, r *http.Request) {
 
 // GetEmployees retrieves all employees for the current user
 func (h *Handler) GetEmployees(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -101,7 +101,7 @@ func (h *Handler) GetEmployees(w http.ResponseWriter, r *http.Request) {
 
 // GetEmployee retrieves a single employee by ID
 func (h *Handler) GetEmployee(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -126,7 +126,7 @@ func (h *Handler) GetEmployee(w http.ResponseWriter, r *http.Request) {
 
 // UpdateEmployee updates an existing employee
 func (h *Handler) UpdateEmployee(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -157,7 +157,7 @@ func (h *Handler) UpdateEmployee(w http.ResponseWriter, r *http.Request) {
 
 // DeleteEmployee deletes an employee
 func (h *Handler) DeleteEmployee(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return

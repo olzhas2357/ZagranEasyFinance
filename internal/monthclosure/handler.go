@@ -32,7 +32,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 
 // CreateMonthClosure creates a new month closure
 func (h *Handler) CreateMonthClosure(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -57,7 +57,7 @@ func (h *Handler) CreateMonthClosure(w http.ResponseWriter, r *http.Request) {
 
 // GetMonthClosures retrieves all month closures for the current user
 func (h *Handler) GetMonthClosures(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -112,7 +112,7 @@ func (h *Handler) GetMonthClosures(w http.ResponseWriter, r *http.Request) {
 
 // GetMonthClosure retrieves a single month closure by ID
 func (h *Handler) GetMonthClosure(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -137,7 +137,7 @@ func (h *Handler) GetMonthClosure(w http.ResponseWriter, r *http.Request) {
 
 // UpdateMonthClosure updates an existing month closure
 func (h *Handler) UpdateMonthClosure(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -168,7 +168,7 @@ func (h *Handler) UpdateMonthClosure(w http.ResponseWriter, r *http.Request) {
 
 // CloseMonth closes a month (sets status to closed)
 func (h *Handler) CloseMonth(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -199,7 +199,7 @@ func (h *Handler) CloseMonth(w http.ResponseWriter, r *http.Request) {
 
 // DeleteMonthClosure deletes a month closure (only in draft status)
 func (h *Handler) DeleteMonthClosure(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -222,7 +222,7 @@ func (h *Handler) DeleteMonthClosure(w http.ResponseWriter, r *http.Request) {
 
 // GetClosedMonths retrieves closed months
 func (h *Handler) GetClosedMonths(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return

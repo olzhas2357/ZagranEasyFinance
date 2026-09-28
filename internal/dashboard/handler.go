@@ -17,7 +17,7 @@ func writeJSON(w http.ResponseWriter, value interface{}) {
 }
 
 func (h *Handler) Summary(w http.ResponseWriter, r *http.Request) {
-	value, err := h.repo.Summary(r.Context(), middleware.GetUserID(r.Context()))
+	value, err := h.repo.Summary(r.Context(), middleware.GetAccountID(r.Context()))
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -25,7 +25,7 @@ func (h *Handler) Summary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, value)
 }
 func (h *Handler) Breakdown(w http.ResponseWriter, r *http.Request) {
-	value, err := h.repo.Breakdown(r.Context(), middleware.GetUserID(r.Context()))
+	value, err := h.repo.Breakdown(r.Context(), middleware.GetAccountID(r.Context()))
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -33,7 +33,7 @@ func (h *Handler) Breakdown(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, value)
 }
 func (h *Handler) CashFlow(w http.ResponseWriter, r *http.Request) {
-	value, err := h.repo.CashFlow(r.Context(), middleware.GetUserID(r.Context()))
+	value, err := h.repo.CashFlow(r.Context(), middleware.GetAccountID(r.Context()))
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return

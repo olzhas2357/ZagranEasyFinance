@@ -23,7 +23,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Patch("/{id}/deactivate", h.Deactivate)
 }
 
-func userID(r *http.Request) (int, bool)     { id := middleware.GetUserID(r.Context()); return id, id != 0 }
+func userID(r *http.Request) (int, bool)     { id := middleware.GetAccountID(r.Context()); return id, id != 0 }
 func managerID(r *http.Request) (int, error) { return strconv.Atoi(chi.URLParam(r, "id")) }
 func writeJSON(w http.ResponseWriter, value interface{}) {
 	w.Header().Set("Content-Type", "application/json")

@@ -5,9 +5,25 @@ export interface LoginData {
   password: string
 }
 
+export interface CurrentUser {
+  id: number
+  first_name: string
+  last_name: string
+  email?: string
+  company_id: number
+  company_name: string
+  role: string
+  is_active: boolean
+}
+
+export interface MeResponse {
+  user: CurrentUser
+  permissions: Record<string, 'read' | 'write'>
+}
+
 export const authApi = {
   login: (data: LoginData) =>
     api.post<{ access_token: string }>('/auth/login', data),
 
-  me: () => api.get('/me'),
+  me: () => api.get<MeResponse>('/me'),
 }

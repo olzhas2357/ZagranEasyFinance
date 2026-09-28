@@ -33,7 +33,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 
 // CreateClient creates a new client
 func (h *Handler) CreateClient(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -58,7 +58,7 @@ func (h *Handler) CreateClient(w http.ResponseWriter, r *http.Request) {
 
 // GetClients retrieves all clients for the current user
 func (h *Handler) GetClients(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -103,7 +103,7 @@ func (h *Handler) GetClients(w http.ResponseWriter, r *http.Request) {
 
 // GetClient retrieves a single client by ID
 func (h *Handler) GetClient(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -128,7 +128,7 @@ func (h *Handler) GetClient(w http.ResponseWriter, r *http.Request) {
 
 // UpdateClient updates an existing client
 func (h *Handler) UpdateClient(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -159,7 +159,7 @@ func (h *Handler) UpdateClient(w http.ResponseWriter, r *http.Request) {
 
 // DeleteClient deletes a client
 func (h *Handler) DeleteClient(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -181,7 +181,7 @@ func (h *Handler) DeleteClient(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) UpdateClientStage(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -206,7 +206,7 @@ func (h *Handler) UpdateClientStage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) AssignClientManager(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -232,8 +232,8 @@ func (h *Handler) AssignClientManager(w http.ResponseWriter, r *http.Request) {
 
 // GetKanbanBoard retrieves clients grouped by status for kanban view
 func (h *Handler) GetKanbanBoard(w http.ResponseWriter, r *http.Request) {
-	userID, ok := r.Context().Value("user_id").(int)
-	if !ok {
+	userID := middleware.GetAccountID(r.Context())
+	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}

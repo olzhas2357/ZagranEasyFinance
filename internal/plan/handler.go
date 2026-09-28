@@ -43,7 +43,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 
 // CreatePlan creates a new plan
 func (h *Handler) CreatePlan(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -68,7 +68,7 @@ func (h *Handler) CreatePlan(w http.ResponseWriter, r *http.Request) {
 
 // GetPlans retrieves all plans for the current user with filtering
 func (h *Handler) GetPlans(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -129,7 +129,7 @@ func (h *Handler) GetPlans(w http.ResponseWriter, r *http.Request) {
 
 // GetPlan retrieves a single plan by ID
 func (h *Handler) GetPlan(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -158,7 +158,7 @@ func (h *Handler) GetPlan(w http.ResponseWriter, r *http.Request) {
 
 // UpdatePlan updates an existing plan
 func (h *Handler) UpdatePlan(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -189,7 +189,7 @@ func (h *Handler) UpdatePlan(w http.ResponseWriter, r *http.Request) {
 
 // DeletePlan deletes a plan
 func (h *Handler) DeletePlan(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -212,7 +212,7 @@ func (h *Handler) DeletePlan(w http.ResponseWriter, r *http.Request) {
 
 // GetPlanSummary retrieves aggregated plan data for a specific month
 func (h *Handler) GetPlanSummary(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return

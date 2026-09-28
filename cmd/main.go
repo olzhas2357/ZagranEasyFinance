@@ -71,6 +71,9 @@ func main() {
 	if err := appdb.EnsurePlanControlSchema(context.Background(), db); err != nil {
 		log.Fatalf("could not initialize plan-control schema: %v", err)
 	}
+	if err := appdb.EnsureAccessControlSchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize access-control schema: %v", err)
+	}
 
 	// Repositories
 	userRepo := user.NewRepository(db)
@@ -144,6 +147,7 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"status":"ok"}`))
 	})
+	auth := middleware.AuthWithDB(db)
 
 	// r.Route("/api/transactions", func(r chi.Router) {
 	// 	r.Use(middleware.Auth)
@@ -152,57 +156,68 @@ func main() {
 
 	// Регистрация routes
 	r.Route("/api/clients", func(r chi.Router) {
-		r.Use(middleware.Auth)
+		r.Use(auth)
+		r.Use(middleware.RequireResource("clients"))
 		clientHandler.RegisterRoutes(r)
 	})
 
 	r.Route("/api/managers", func(r chi.Router) {
-		r.Use(middleware.Auth)
+		r.Use(auth)
+		r.Use(middleware.RequireResource("managers"))
 		managerHandler.RegisterRoutes(r)
 	})
 
 	r.Route("/api/employees", func(r chi.Router) {
-		r.Use(middleware.Auth)
+		r.Use(auth)
+		r.Use(middleware.RequireResource("employees"))
 		employeeHandler.RegisterRoutes(r)
 	})
 
 	r.Route("/api/salaries", func(r chi.Router) {
-		r.Use(middleware.Auth)
+		r.Use(auth)
+		r.Use(middleware.RequireResource("salaries"))
 		salaryHandler.RegisterRoutes(r)
 	})
 
 	r.Route("/api/plans", func(r chi.Router) {
-		r.Use(middleware.Auth)
+		r.Use(auth)
+		r.Use(middleware.RequireResource("plans"))
 		planHandler.RegisterRoutes(r)
 	})
 
 	r.Route("/api/documents", func(r chi.Router) {
-		r.Use(middleware.Auth)
+		r.Use(auth)
+		r.Use(middleware.RequireResource("documents"))
 		documentHandler.RegisterRoutes(r)
 	})
 
 	r.Route("/api/month-closures", func(r chi.Router) {
-		r.Use(middleware.Auth)
+		r.Use(auth)
+		r.Use(middleware.RequireResource("month_closures"))
 		monthClosureHandler.RegisterRoutes(r)
 	})
 
 	// Protected routes
 	r.Group(func(r chi.Router) {
-		r.Use(middleware.Auth)
+		r.Use(auth)
 
 		r.Get("/api/me", userHandler.Me)
+		r.With(middleware.RequireTeamAdmin).Get("/api/users", userHandler.List)
+		r.With(middleware.RequireTeamAdmin).Post("/api/users", userHandler.Create)
+		r.With(middleware.RequireTeamAdmin).Patch("/api/users/{id}", userHandler.Update)
+		r.With(middleware.RequireTeamAdmin).Patch("/api/company", userHandler.UpdateCompany)
 
 		// Transactions
-		r.Post("/api/transactions", txHandler.Create)
-		r.Get("/api/transactions", txHandler.List)
-		r.Get("/api/transactions/{id}", txHandler.GetByID)
-		r.Patch("/api/transactions/{id}", txHandler.Update)
-		r.Delete("/api/transactions/{id}", txHandler.Delete)
+		r.With(middleware.RequireResource("transactions")).Post("/api/transactions", txHandler.Create)
+		r.With(middleware.RequireResource("transactions")).Get("/api/transactions", txHandler.List)
+		r.With(middleware.RequireResource("transactions")).Get("/api/transactions/{id}", txHandler.GetByID)
+		r.With(middleware.RequireResource("transactions")).Patch("/api/transactions/{id}", txHandler.Update)
+		r.With(middleware.RequireResource("transactions")).Delete("/api/transactions/{id}", txHandler.Delete)
 
 		// Dashboard
-		r.Get("/api/dashboard/summary", dashHandler.Summary)
-		r.Get("/api/dashboard/breakdown", dashHandler.Breakdown)
-		r.Get("/api/dashboard/cashflow", dashHandler.CashFlow)
+		r.With(middleware.RequireResource("dashboard")).Get("/api/dashboard/summary", dashHandler.Summary)
+		r.With(middleware.RequireResource("dashboard")).Get("/api/dashboard/breakdown", dashHandler.Breakdown)
+		r.With(middleware.RequireResource("dashboard")).Get("/api/dashboard/cashflow", dashHandler.CashFlow)
 
 	})
 

@@ -43,7 +43,7 @@ func parseMonth(value string) (time.Time, error) {
 
 // CreateSalary creates a new salary record
 func (h *Handler) CreateSalary(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -68,7 +68,7 @@ func (h *Handler) CreateSalary(w http.ResponseWriter, r *http.Request) {
 
 // GetSalaries retrieves all salary records for the current user
 func (h *Handler) GetSalaries(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -123,7 +123,7 @@ func (h *Handler) GetSalaries(w http.ResponseWriter, r *http.Request) {
 
 // GetSalary retrieves a single salary record by ID
 func (h *Handler) GetSalary(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -147,7 +147,7 @@ func (h *Handler) GetSalary(w http.ResponseWriter, r *http.Request) {
 
 // UpdateSalary updates an existing salary record
 func (h *Handler) UpdateSalary(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -177,7 +177,7 @@ func (h *Handler) UpdateSalary(w http.ResponseWriter, r *http.Request) {
 
 // DeleteSalary deletes a salary record
 func (h *Handler) DeleteSalary(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -199,7 +199,7 @@ func (h *Handler) DeleteSalary(w http.ResponseWriter, r *http.Request) {
 
 // CalculateMonthlySalaries computes salaries for all (or specified) employees for a month
 func (h *Handler) CalculateMonthlySalaries(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -228,7 +228,7 @@ func (h *Handler) CalculateMonthlySalaries(w http.ResponseWriter, r *http.Reques
 
 // ApproveSalary marks a salary record as approved
 func (h *Handler) ApproveSalary(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -252,7 +252,7 @@ func (h *Handler) ApproveSalary(w http.ResponseWriter, r *http.Request) {
 
 // MarkAsPaid marks a salary record as paid
 func (h *Handler) MarkAsPaid(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -276,7 +276,7 @@ func (h *Handler) MarkAsPaid(w http.ResponseWriter, r *http.Request) {
 
 // GetMonthlySalaryReport returns a summary report for a given month
 func (h *Handler) GetMonthlySalaryReport(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return

@@ -1,11 +1,15 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react'
-import { authApi } from '../api/auth'
+import { authApi, type CurrentUser } from '../api/auth'
 
 interface AuthContextType {
   isAuthenticated: boolean
   isLoading: boolean
-  login: (token: string) => void
+	user: CurrentUser | null
+	permissions: Record<string, 'read' | 'write'>
+	login: (token: string) => Promise<void>
   logout: () => void
+	can: (resource: string, action?: 'read' | 'write') => boolean
+	canManageTeam: boolean
 }
 
 const AuthContext = createContext<AuthContextType | null>(null)
@@ -16,6 +20,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const hasToken = !!localStorage.getItem('token')
   const [isAuthenticated, setIsAuthenticated] = useState(hasToken)
   const [isLoading, setIsLoading] = useState(hasToken)
+	const [user, setUser] = useState<CurrentUser | null>(null)
+	const [permissions, setPermissions] = useState<Record<string, 'read' | 'write'>>({})
 
   useEffect(() => {
     const token = localStorage.getItem('token')
@@ -26,29 +32,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Verify token in background; keep optimistic auth state until check completes
     authApi.me()
-      .then(() => {
+		.then(({ data }) => {
+			setUser(data.user)
+			setPermissions(data.permissions)
         setIsAuthenticated(true)
       })
       .catch(() => {
         // only clear token on explicit failure
         localStorage.removeItem('token')
         setIsAuthenticated(false)
+			setUser(null)
+			setPermissions({})
       })
       .finally(() => setIsLoading(false))
   }, [])
 
-  const login = (token: string) => {
+	const login = async (token: string) => {
     localStorage.setItem('token', token)
-    setIsAuthenticated(true)
+		try {
+			const { data } = await authApi.me()
+			setUser(data.user)
+			setPermissions(data.permissions)
+			setIsAuthenticated(true)
+		} catch (error) {
+			localStorage.removeItem('token')
+			throw error
+		}
   }
 
   const logout = () => {
     localStorage.removeItem('token')
     setIsAuthenticated(false)
+		setUser(null)
+		setPermissions({})
   }
 
+	const can = (resource: string, action: 'read' | 'write' = 'read') => {
+		const level = permissions['*'] || permissions[resource]
+		return level === 'write' || (level === 'read' && action === 'read')
+	}
+	const canManageTeam = user?.role === 'owner' || user?.role === 'admin'
+
   return (
-    <AuthContext.Provider value={{ isAuthenticated, isLoading, login, logout }}>
+		<AuthContext.Provider value={{ isAuthenticated, isLoading, user, permissions, login, logout, can, canManageTeam }}>
       {children}
     </AuthContext.Provider>
   )

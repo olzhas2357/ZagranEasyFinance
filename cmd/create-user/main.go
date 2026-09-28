@@ -28,6 +28,9 @@ func main() {
 
 	pool := db.NewPool(databaseURL)
 	defer pool.Close()
+	if err := db.EnsureAccessControlSchema(context.Background(), pool); err != nil {
+		log.Fatal(err)
+	}
 	repository := user.NewRepository(pool)
 	account := &user.User{
 		FirstName:    os.Args[3],
@@ -36,6 +39,9 @@ func main() {
 		PasswordHash: string(passwordHash),
 	}
 	if err := repository.CreateUser(context.Background(), account); err != nil {
+		log.Fatal(err)
+	}
+	if err := db.EnsureAccessControlSchema(context.Background(), pool); err != nil {
 		log.Fatal(err)
 	}
 	fmt.Printf("user created: %s\n", email)

@@ -12,6 +12,7 @@ import { SalariesPage } from './pages/SalariesPage'
 import { PlansPage } from './pages/Plan/PlansPage'
 import { DocumentsPage } from './pages/Plan/DocumentPage'
 import { MonthClosurePage } from './pages/Plan/MonthClosurePage'
+import UsersPage from './pages/UsersPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -22,8 +23,8 @@ const queryClient = new QueryClient({
   },
 })
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth()
+function ProtectedRoute({ children, resource, teamAdmin = false }: { children: React.ReactNode, resource?: string, teamAdmin?: boolean }) {
+	const { isAuthenticated, isLoading, can, canManageTeam } = useAuth()
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -32,6 +33,9 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     )
   }
   if (!isAuthenticated) return <Navigate to="/login" replace />
+	if ((resource && !can(resource)) || (teamAdmin && !canManageTeam)) {
+		return <Layout><div className="card max-w-xl"><h1 className="text-xl font-bold mb-2">Нет доступа</h1><p className="text-slate-400">Этот раздел не входит в права вашей роли. Обратитесь к администратору компании.</p></div></Layout>
+	}
   return <Layout>{children}</Layout>
 }
 
@@ -40,16 +44,17 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={isAuthenticated ? <Navigate to="/transactions" replace /> : <Login />} />
-      <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-      <Route path="/transactions" element={<ProtectedRoute><Transactions /></ProtectedRoute>} />
-      <Route path="/clients" element={<ProtectedRoute><ClientsPage /></ProtectedRoute>} />
-      <Route path="/employees" element={<ProtectedRoute><EmployeesPage /></ProtectedRoute>} />
-      <Route path="/managers" element={<ProtectedRoute><ManagersPage /></ProtectedRoute>} />
-      <Route path="/salaries" element={<ProtectedRoute><SalariesPage /></ProtectedRoute>} />
-      <Route path="/plans" element={<ProtectedRoute><PlansPage /></ProtectedRoute>} />
-      <Route path="/documents" element={<ProtectedRoute><DocumentsPage /></ProtectedRoute>} />
-      <Route path="/month-closure" element={<ProtectedRoute><MonthClosurePage /></ProtectedRoute>} />
-      <Route path="*" element={<Navigate to="/transactions" replace />} />
+		<Route path="/dashboard" element={<ProtectedRoute resource="dashboard"><Dashboard /></ProtectedRoute>} />
+		<Route path="/transactions" element={<ProtectedRoute resource="transactions"><Transactions /></ProtectedRoute>} />
+		<Route path="/clients" element={<ProtectedRoute resource="clients"><ClientsPage /></ProtectedRoute>} />
+		<Route path="/employees" element={<ProtectedRoute resource="employees"><EmployeesPage /></ProtectedRoute>} />
+		<Route path="/managers" element={<ProtectedRoute resource="managers"><ManagersPage /></ProtectedRoute>} />
+		<Route path="/salaries" element={<ProtectedRoute resource="salaries"><SalariesPage /></ProtectedRoute>} />
+		<Route path="/plans" element={<ProtectedRoute resource="plans"><PlansPage /></ProtectedRoute>} />
+		<Route path="/documents" element={<ProtectedRoute resource="documents"><DocumentsPage /></ProtectedRoute>} />
+		<Route path="/month-closure" element={<ProtectedRoute resource="month_closures"><MonthClosurePage /></ProtectedRoute>} />
+		<Route path="/users" element={<ProtectedRoute teamAdmin><UsersPage /></ProtectedRoute>} />
+		<Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   )
 }

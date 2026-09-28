@@ -43,7 +43,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 
 // CreateDocument creates a new document record
 func (h *Handler) CreateDocument(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -68,7 +68,7 @@ func (h *Handler) CreateDocument(w http.ResponseWriter, r *http.Request) {
 
 // GetDocuments lists documents for the current user with filtering
 func (h *Handler) GetDocuments(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -113,7 +113,7 @@ func (h *Handler) GetDocuments(w http.ResponseWriter, r *http.Request) {
 
 // GetDocument retrieves a single document by ID
 func (h *Handler) GetDocument(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -141,7 +141,7 @@ func (h *Handler) GetDocument(w http.ResponseWriter, r *http.Request) {
 
 // UpdateDocument updates an existing document
 func (h *Handler) UpdateDocument(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -171,7 +171,7 @@ func (h *Handler) UpdateDocument(w http.ResponseWriter, r *http.Request) {
 
 // DeleteDocument deletes a document and its attached file, if any
 func (h *Handler) DeleteDocument(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -193,7 +193,7 @@ func (h *Handler) DeleteDocument(w http.ResponseWriter, r *http.Request) {
 
 // AttachFile handles a multipart file upload (PDF/scan) attached to a document
 func (h *Handler) AttachFile(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
@@ -229,7 +229,7 @@ func (h *Handler) AttachFile(w http.ResponseWriter, r *http.Request) {
 
 // DownloadDocument streams the attached file back to the client
 func (h *Handler) DownloadDocument(w http.ResponseWriter, r *http.Request) {
-	userID := middleware.GetUserID(r.Context())
+	userID := middleware.GetAccountID(r.Context())
 	if userID == 0 {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
