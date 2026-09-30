@@ -4,6 +4,15 @@ import (
 	"time"
 )
 
+const MaxReceiptFileSize = 10 << 20
+
+var AllowedReceiptMimeTypes = map[string]bool{
+	"application/pdf": true,
+	"image/jpeg":      true,
+	"image/png":       true,
+	"image/webp":      true,
+}
+
 // ClientStatus represents the status of a client
 type ClientStatus string
 type Funnel string
@@ -91,6 +100,18 @@ type UpdateClientStageRequest struct {
 type AssignClientManagerRequest struct {
 	ManagerID         *int     `json:"manager_id"`
 	CommissionPercent *float64 `json:"commission_percent"`
+}
+
+type ClientReceipt struct {
+	ID        int
+	ClientID  int
+	UserID    int
+	FileName  string
+	FilePath  string
+	FileSize  int64
+	MimeType  string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // ClientResponse is the response DTO for a client

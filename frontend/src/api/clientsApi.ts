@@ -166,6 +166,14 @@ class ClientsApiClient {
     return toClient(response.data);
   }
 
+  async uploadReceipt(id: number, file: File): Promise<void> {
+    const data = new FormData();
+    data.append('file', file);
+    await this.client.post(`/${id}/receipt`, data, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  }
+
   /**
    * Get kanban board (clients grouped by status)
    */

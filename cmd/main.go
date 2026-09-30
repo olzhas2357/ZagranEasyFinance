@@ -77,6 +77,9 @@ func main() {
 	if err := appdb.EnsureTransactionClientSchema(context.Background(), db); err != nil {
 		log.Fatalf("could not initialize client-payment schema: %v", err)
 	}
+	if err := appdb.EnsureClientReceiptSchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize client receipt schema: %v", err)
+	}
 
 	// Repositories
 	userRepo := user.NewRepository(db)
@@ -92,8 +95,13 @@ func main() {
 	txHandler := transaction.NewHandler(txService)
 	dashHandler := dashboard.NewHandler(dashRepo)
 
+	uploadDir := os.Getenv("UPLOAD_DIR")
+	if uploadDir == "" {
+		uploadDir = "./uploads"
+	}
+
 	clientRepo := client.NewRepository(db)
-	clientService := client.NewService(clientRepo)
+	clientService := client.NewService(clientRepo, uploadDir)
 	clientHandler := client.NewHandler(clientService)
 
 	managerRepo := manager.NewRepository(db)
@@ -108,10 +116,6 @@ func main() {
 	salaryService := salary.NewService(salaryRepo, employeeRepo)
 	salaryHandler := salary.NewHandler(salaryService)
 
-	uploadDir := os.Getenv("UPLOAD_DIR")
-	if uploadDir == "" {
-		uploadDir = "./uploads"
-	}
 	documentRepo := document.NewRepository(db)
 	documentService := document.NewService(documentRepo, uploadDir)
 	documentHandler := document.NewHandler(documentService)

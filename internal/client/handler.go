@@ -2,6 +2,7 @@ package client
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -28,7 +29,60 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Patch("/{id}", h.UpdateClient)
 	r.Patch("/{id}/stage", h.UpdateClientStage)
 	r.Patch("/{id}/manager", h.AssignClientManager)
+	r.Post("/{id}/receipt", h.AttachReceipt)
+	r.Get("/{id}/receipt", h.DownloadReceipt)
 	r.Delete("/{id}", h.DeleteClient)
+}
+
+func (h *Handler) AttachReceipt(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetAccountID(r.Context())
+	if userID == 0 {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	clientID, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, MaxReceiptFileSize+(1<<20))
+	if err := r.ParseMultipartForm(MaxReceiptFileSize); err != nil {
+		http.Error(w, "Invalid multipart form or file too large", http.StatusBadRequest)
+		return
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		http.Error(w, "file field is required", http.StatusBadRequest)
+		return
+	}
+	defer file.Close()
+	if err := h.service.AttachReceipt(r.Context(), userID, clientID, header, file); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) DownloadReceipt(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetAccountID(r.Context())
+	if userID == 0 {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	clientID, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		http.Error(w, "Invalid client ID", http.StatusBadRequest)
+		return
+	}
+	receipt, file, err := h.service.OpenReceipt(r.Context(), userID, clientID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusNotFound)
+		return
+	}
+	defer file.Close()
+	w.Header().Set("Content-Type", receipt.MimeType)
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, receipt.FileName))
+	http.ServeContent(w, r, receipt.FileName, receipt.UpdatedAt, file)
 }
 
 // CreateClient creates a new client

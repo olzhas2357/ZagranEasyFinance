@@ -20,6 +20,8 @@ type Repository interface {
 	GetClientsByStatus(ctx context.Context, userID int, status ClientStatus) ([]*Client, error)
 	UpdateClientStage(ctx context.Context, userID int, id int, req *UpdateClientStageRequest) (*Client, error)
 	AssignClientManager(ctx context.Context, userID int, id int, req *AssignClientManagerRequest) (*Client, error)
+	GetReceipt(ctx context.Context, userID int, clientID int) (*ClientReceipt, error)
+	UpsertReceipt(ctx context.Context, receipt *ClientReceipt) error
 }
 
 // repository implements Repository
@@ -62,7 +64,13 @@ func (r *repository) CreateClient(ctx context.Context, userID int, req *CreateCl
 		RETURNING id
 	`
 
-	err := r.db.QueryRow(ctx, query,
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to begin client creation: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
+	err = tx.QueryRow(ctx, query,
 		client.UserID, client.Name, client.Phone, client.Email, client.Service,
 		client.ContractAmount, client.InitialDeposit, client.InitialDepositDate,
 		client.NextPaymentDate, client.Partner, client.PartnerCommission,
@@ -71,6 +79,12 @@ func (r *repository) CreateClient(ctx context.Context, userID int, req *CreateCl
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to create client: %w", err)
+	}
+	if err := r.ensureCompletionIncome(ctx, tx, client); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("failed to commit client creation: %w", err)
 	}
 
 	return client, nil
@@ -159,6 +173,18 @@ func (r *repository) GetClients(ctx context.Context, userID int, filter *ClientF
 
 // UpdateClient updates an existing client
 func (r *repository) UpdateClient(ctx context.Context, id int, userID int, req *UpdateClientRequest) (*Client, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to begin client update: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	if err := tx.QueryRow(ctx, `SELECT id FROM clients WHERE id = $1 AND user_id = $2 FOR UPDATE`, id, userID).Scan(&id); err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, fmt.Errorf("client not found")
+		}
+		return nil, fmt.Errorf("failed to lock client: %w", err)
+	}
+
 	updates := []string{}
 	args := []interface{}{userID, id}
 	argCount := 3
@@ -232,7 +258,7 @@ func (r *repository) UpdateClient(ctx context.Context, id int, userID int, req *
 	`, strings.Join(updates, ", "))
 
 	client := &Client{}
-	err := r.db.QueryRow(ctx, query, args...).Scan(
+	err = tx.QueryRow(ctx, query, args...).Scan(
 		&client.ID, &client.UserID, &client.Name, &client.Phone, &client.Email,
 		&client.Service, &client.ContractAmount, &client.InitialDeposit,
 		&client.InitialDepositDate, &client.NextPaymentDate, &client.Partner,
@@ -245,6 +271,12 @@ func (r *repository) UpdateClient(ctx context.Context, id int, userID int, req *
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to update client: %w", err)
+	}
+	if err := r.ensureCompletionIncome(ctx, tx, client); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("failed to commit client update: %w", err)
 	}
 
 	return client, nil
@@ -312,7 +344,7 @@ func (r *repository) UpdateClientStage(ctx context.Context, userID int, id int, 
 	var fromFunnel Funnel
 	var fromStage int
 	var client Client
-	if err := tx.QueryRow(ctx, "SELECT funnel, stage_id FROM clients WHERE id = $1 AND user_id = $2", id, userID).Scan(&fromFunnel, &fromStage); err != nil {
+	if err := tx.QueryRow(ctx, "SELECT funnel, stage_id FROM clients WHERE id = $1 AND user_id = $2 FOR UPDATE", id, userID).Scan(&fromFunnel, &fromStage); err != nil {
 		if err == pgx.ErrNoRows {
 			return nil, fmt.Errorf("client not found")
 		}
@@ -346,10 +378,106 @@ func (r *repository) UpdateClientStage(ctx context.Context, userID int, id int, 
 	if err != nil {
 		return nil, fmt.Errorf("failed to record stage history: %w", err)
 	}
+	if err := r.ensureCompletionIncome(ctx, tx, &client); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("failed to commit stage update: %w", err)
 	}
 	return &client, nil
+}
+
+func (r *repository) ensureCompletionIncome(ctx context.Context, tx pgx.Tx, client *Client) error {
+	isCompletedSale := client.Funnel == FunnelSales && (client.StageID == 5 || client.Status == StatusCompleted)
+	if !isCompletedSale {
+		return nil
+	}
+
+	var transactionID int
+	err := tx.QueryRow(ctx, `SELECT transaction_id FROM client_completion_incomes WHERE client_id = $1`, client.ID).Scan(&transactionID)
+	if err != nil && err != pgx.ErrNoRows {
+		return fmt.Errorf("failed to read completed-deal income: %w", err)
+	}
+	if client.InitialDeposit <= 0 {
+		if err == nil {
+			if _, deleteErr := tx.Exec(ctx, `DELETE FROM transactions WHERE id = $1 AND user_id = $2`, transactionID, client.UserID); deleteErr != nil {
+				return fmt.Errorf("failed to remove completed-deal income: %w", deleteErr)
+			}
+		}
+		return nil
+	}
+
+	paymentDate := time.Now()
+	if client.InitialDepositDate != nil {
+		paymentDate = *client.InitialDepositDate
+	}
+	description := fmt.Sprintf("Получено от клиента %s", client.Name)
+	if err == nil {
+		_, err = tx.Exec(ctx, `
+			UPDATE transactions
+			SET amount = $1, type = 'income', category = 'Получено от клиентов', description = $2, date = $3, client_id = $4
+			WHERE id = $5 AND user_id = $6`,
+			client.InitialDeposit, description, paymentDate, client.ID, transactionID, client.UserID)
+		if err != nil {
+			return fmt.Errorf("failed to update completed-deal income: %w", err)
+		}
+		return nil
+	}
+
+	err = tx.QueryRow(ctx, `
+		INSERT INTO transactions (user_id, amount, type, category, description, date, source, client_id)
+		VALUES ($1, $2, 'income', 'Получено от клиентов', $3, $4, 'manual', $5)
+		RETURNING id`, client.UserID, client.InitialDeposit, description, paymentDate, client.ID).Scan(&transactionID)
+	if err != nil {
+		return fmt.Errorf("failed to create completed-deal income: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO client_completion_incomes (client_id, transaction_id) VALUES ($1, $2)`, client.ID, transactionID); err != nil {
+		return fmt.Errorf("failed to link completed-deal income: %w", err)
+	}
+	return nil
+}
+
+func (r *repository) GetReceipt(ctx context.Context, userID int, clientID int) (*ClientReceipt, error) {
+	var receipt ClientReceipt
+	query := `
+		SELECT id, client_id, user_id, file_name, file_path, file_size, mime_type, created_at, updated_at
+		FROM client_receipts
+		WHERE client_id = $1 AND user_id = $2`
+	err := r.db.QueryRow(ctx, query, clientID, userID).Scan(
+		&receipt.ID, &receipt.ClientID, &receipt.UserID, &receipt.FileName, &receipt.FilePath,
+		&receipt.FileSize, &receipt.MimeType, &receipt.CreatedAt, &receipt.UpdatedAt,
+	)
+	if err == pgx.ErrNoRows {
+		return nil, fmt.Errorf("receipt not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to get receipt: %w", err)
+	}
+	return &receipt, nil
+}
+
+func (r *repository) UpsertReceipt(ctx context.Context, receipt *ClientReceipt) error {
+	query := `
+		INSERT INTO client_receipts (client_id, user_id, file_name, file_path, file_size, mime_type)
+		SELECT $1, $2, $3, $4, $5, $6
+		WHERE EXISTS (SELECT 1 FROM clients WHERE id = $1 AND user_id = $2)
+		ON CONFLICT (client_id) DO UPDATE SET
+			file_name = EXCLUDED.file_name,
+			file_path = EXCLUDED.file_path,
+			file_size = EXCLUDED.file_size,
+			mime_type = EXCLUDED.mime_type,
+			updated_at = NOW()
+		RETURNING id, created_at, updated_at`
+	err := r.db.QueryRow(ctx, query, receipt.ClientID, receipt.UserID, receipt.FileName, receipt.FilePath, receipt.FileSize, receipt.MimeType).Scan(
+		&receipt.ID, &receipt.CreatedAt, &receipt.UpdatedAt,
+	)
+	if err == pgx.ErrNoRows {
+		return fmt.Errorf("client not found")
+	}
+	if err != nil {
+		return fmt.Errorf("failed to save receipt metadata: %w", err)
+	}
+	return nil
 }
 
 func (r *repository) AssignClientManager(ctx context.Context, userID int, id int, req *AssignClientManagerRequest) (*Client, error) {

@@ -20,6 +20,8 @@ export function ClientForm({ client, onSuccess, onCancel, initialFunnel = Funnel
   const [managersError, setManagersError] = useState<string | null>(null);
   const [managerId, setManagerId] = useState<number | null>(client?.responsibleManagerId ?? null);
   const [commissionPercent, setCommissionPercent] = useState<string>(client?.commissionPercent?.toString() ?? '');
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [createdClientId, setCreatedClientId] = useState<number | null>(null);
   const [formData, setFormData] = useState<Partial<Client>>(
     client || {
       name: '',
@@ -70,7 +72,7 @@ export function ClientForm({ client, onSuccess, onCancel, initialFunnel = Funnel
 
     try {
       let savedClient: Client;
-      if (client?.id) {
+      if (client?.id || createdClientId) {
         const updateData: UpdateClientRequest = {
           name: formData.name,
           phone: formData.phone,
@@ -86,7 +88,7 @@ export function ClientForm({ client, onSuccess, onCancel, initialFunnel = Funnel
           funnel: formData.funnel,
           stageId: formData.stageId,
         };
-        savedClient = await clientsApi.updateClient(client.id, updateData);
+        savedClient = await clientsApi.updateClient(client?.id ?? createdClientId!, updateData);
       } else {
         const createData: CreateClientRequest = {
           name: formData.name || '',
@@ -104,6 +106,10 @@ export function ClientForm({ client, onSuccess, onCancel, initialFunnel = Funnel
           status: formData.status as ClientStatus,
         };
         savedClient = await clientsApi.createClient(createData);
+        setCreatedClientId(savedClient.id);
+      }
+      if (receiptFile) {
+        await clientsApi.uploadReceipt(savedClient.id, receiptFile);
       }
       await clientsApi.assignManager(
         savedClient.id,
@@ -253,6 +259,20 @@ export function ClientForm({ client, onSuccess, onCancel, initialFunnel = Funnel
             className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
           />
         </div>
+      </div>
+
+      <div>
+        <label className="block text-sm font-medium text-slate-300 mb-1.5">
+          Чек об оплате {Number(formData.initialDeposit || 0) > 0 && !client ? '*' : ''}
+        </label>
+        <input
+          type="file"
+          accept="application/pdf,image/jpeg,image/png,image/webp"
+          required={Number(formData.initialDeposit || 0) > 0 && !client && !createdClientId}
+          onChange={(event) => setReceiptFile(event.target.files?.[0] ?? null)}
+          className="block w-full text-sm text-slate-400 file:mr-4 file:rounded-lg file:border-0 file:bg-blue-600 file:px-4 file:py-2.5 file:text-sm file:font-medium file:text-white hover:file:bg-blue-500"
+        />
+        <p className="text-xs text-slate-500 mt-1.5">PDF, JPEG, PNG или WEBP, не более 10 МБ. При замене старый чек будет удалён.</p>
       </div>
 
       {/* Партнер и комиссия */}
