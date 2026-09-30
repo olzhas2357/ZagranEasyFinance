@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { ClientStatus, Funnel, type Client, type KanbanBoard, type FunnelStage } from '../../types/client';
 import { clientsApi } from '../../api/clientsApi';
 import { ClientForm } from '../../components/ClientForm';
+import { PaymentSchedule } from '../../components/PaymentSchedule';
+import { paymentsApi, type Installment } from '../../api/paymentsApi';
 
 type ViewMode = 'table' | 'kanban';
 
@@ -18,6 +20,8 @@ export default function ClientsPage() {
   const [newClientStageId, setNewClientStageId] = useState(1);
   const [statusFilter, setStatusFilter] = useState<ClientStatus | 'all'>('all');
   const [receipts, setReceipts] = useState<Record<number, string>>({});
+  const [paymentClient, setPaymentClient] = useState<Client | null>(null);
+  const [upcomingPayments, setUpcomingPayments] = useState<Installment[]>([]);
 
   useEffect(() => {
     loadData();
@@ -28,6 +32,7 @@ export default function ClientsPage() {
     try {
       const receiptList = await clientsApi.getReceipts().catch(() => []);
       setReceipts(Object.fromEntries(receiptList.map((receipt) => [receipt.clientId, receipt.fileName])));
+      setUpcomingPayments(await paymentsApi.upcoming(3).catch(() => []));
       if (viewMode === 'kanban') {
         const data = await clientsApi.getClients();
         setKanbanBoard({
@@ -67,6 +72,10 @@ export default function ClientsPage() {
       }
     }
   };
+
+  if (paymentClient) {
+    return <PaymentSchedule client={paymentClient} onBack={() => { setPaymentClient(null); loadData(); }} />;
+  }
 
   if (showForm) {
     return (
@@ -145,6 +154,16 @@ export default function ClientsPage() {
         )}
       </div>
 
+      {upcomingPayments.length > 0 && <div className="card border-amber-500/30 bg-amber-500/5">
+        <h2 className="font-semibold text-amber-200 mb-2">Ближайшие и просроченные оплаты</h2>
+        <div className="space-y-2">
+          {upcomingPayments.slice(0, 5).map((payment) => <div key={payment.id} className="flex flex-wrap justify-between gap-2 text-sm">
+            <span className={payment.status === 'overdue' ? 'text-rose-300' : 'text-slate-300'}>{payment.client_name} — {new Date(payment.due_date).toLocaleDateString('ru-RU')}</span>
+            <span className="font-medium">{(payment.amount-payment.paid_amount).toLocaleString('ru-RU')} ₸</span>
+          </div>)}
+        </div>
+      </div>}
+
       {/* Loading */}
       {loading && <div className="text-center py-12 text-slate-500">Загрузка...</div>}
 
@@ -208,6 +227,12 @@ export default function ClientsPage() {
                     </td>
                     <td className="px-6 py-4 space-x-2">
                       <button
+                        onClick={() => setPaymentClient(client)}
+                        className="text-emerald-400 hover:text-emerald-300 text-sm"
+                      >
+                        Платежи
+                      </button>
+                      <button
                         onClick={() => {
                           setSelectedClient(client);
                           setShowForm(true);
@@ -242,6 +267,7 @@ export default function ClientsPage() {
             setShowForm(true);
           }}
           onReload={loadData}
+          onPayments={setPaymentClient}
           receipts={receipts}
           onDownloadReceipt={downloadReceipt}
         />
@@ -266,6 +292,7 @@ function FunnelKanban({
   onEdit,
   onCreate,
   onReload,
+  onPayments,
   receipts,
   onDownloadReceipt,
 }: {
@@ -273,6 +300,7 @@ function FunnelKanban({
   onEdit: (client: Client) => void;
   onCreate: (funnel: Funnel, stageId: number) => void;
   onReload: () => void;
+  onPayments: (client: Client) => void;
   receipts: Record<number, string>;
   onDownloadReceipt: (clientId: number) => void;
 }) {
@@ -315,6 +343,7 @@ function FunnelKanban({
                 <p className="font-medium text-sm text-slate-200">{client.name}</p>
                 <p className="text-xs text-slate-500">{client.service || 'Без услуги'}</p>
                 <p className="text-xs font-semibold text-blue-300 mt-1">{client.contractAmount?.toLocaleString('ru-RU') || '-'} ₸</p>
+                <button type="button" onClick={(event) => { event.stopPropagation(); onPayments(client); }} className="text-xs text-blue-400 hover:text-blue-300 mt-2 mr-3">Платежи</button>
                 {receipts[client.id] && <button
                   type="button"
                   onClick={(event) => { event.stopPropagation(); onDownloadReceipt(client.id); }}

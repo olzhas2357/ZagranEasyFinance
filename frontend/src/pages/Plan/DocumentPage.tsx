@@ -159,8 +159,8 @@ export function DocumentsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold mb-1">Договоры</h1>
-        <p className="text-sm text-slate-400">Управление договорами, актами и счётами-фактурами</p>
+        <h1 className="text-2xl font-bold mb-1">Документы</h1>
+        <p className="text-sm text-slate-400">Управление документами, актами и счётами-фактурами</p>
       </div>
 
       {error && (
@@ -206,16 +206,16 @@ export function DocumentsPage() {
           onClick={handleCreateNew}
           className="px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-500 whitespace-nowrap"
         >
-          + Новый договор
+          + Новый документ
         </button>
       </div>
 
       {/* Documents Table */}
       <div className="card p-0 overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-slate-500">Загрузка договоров...</div>
+          <div className="p-8 text-center text-slate-500">Загрузка документов...</div>
         ) : documents.length === 0 ? (
-          <div className="p-8 text-center text-slate-500">Нет договоров для отображения</div>
+          <div className="p-8 text-center text-slate-500">Нет документов для отображения</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -287,7 +287,7 @@ export function DocumentsPage() {
       {deleteConfirm !== null && (
         <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
           <div className="card max-w-sm mx-auto">
-            <h3 className="text-lg font-bold text-slate-100 mb-4">Удалить договор?</h3>
+            <h3 className="text-lg font-bold text-slate-100 mb-4">Удалить документ?</h3>
             <p className="text-slate-400 mb-6">Это действие нельзя будет отменить.</p>
             <div className="flex gap-4 justify-end">
               <button

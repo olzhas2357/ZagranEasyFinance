@@ -18,6 +18,7 @@ import (
 	"github.com/Dominic-Talgatto/go-project/internal/manager"
 	"github.com/Dominic-Talgatto/go-project/internal/middleware"
 	"github.com/Dominic-Talgatto/go-project/internal/monthclosure"
+	"github.com/Dominic-Talgatto/go-project/internal/payment"
 	"github.com/Dominic-Talgatto/go-project/internal/plan"
 	"github.com/Dominic-Talgatto/go-project/internal/salary"
 	"github.com/Dominic-Talgatto/go-project/internal/transaction"
@@ -80,6 +81,9 @@ func main() {
 	if err := appdb.EnsureClientReceiptSchema(context.Background(), db); err != nil {
 		log.Fatalf("could not initialize client receipt schema: %v", err)
 	}
+	if err := appdb.EnsurePaymentScheduleSchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize payment schedule schema: %v", err)
+	}
 
 	// Repositories
 	userRepo := user.NewRepository(db)
@@ -103,6 +107,9 @@ func main() {
 	clientRepo := client.NewRepository(db)
 	clientService := client.NewService(clientRepo, uploadDir)
 	clientHandler := client.NewHandler(clientService)
+	paymentRepo := payment.NewRepository(db)
+	paymentService := payment.NewService(paymentRepo, uploadDir)
+	paymentHandler := payment.NewHandler(paymentService)
 
 	managerRepo := manager.NewRepository(db)
 	managerService := manager.NewService(managerRepo)
@@ -166,6 +173,11 @@ func main() {
 		r.Use(auth)
 		r.Use(middleware.RequireResource("clients"))
 		clientHandler.RegisterRoutes(r)
+	})
+	r.Route("/api/payments", func(r chi.Router) {
+		r.Use(auth)
+		r.Use(middleware.RequireResource("clients"))
+		paymentHandler.RegisterRoutes(r)
 	})
 
 	r.Route("/api/managers", func(r chi.Router) {
