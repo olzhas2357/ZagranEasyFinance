@@ -14,10 +14,14 @@ CREATE TABLE IF NOT EXISTS manager_notifications (
 );
 CREATE INDEX IF NOT EXISTS idx_manager_notifications_manager ON manager_notifications(user_id, manager_id, created_at DESC);
 
-INSERT INTO manager_notifications (user_id, manager_id, client_id, kind, event_key, amount, occurred_at)
-SELECT c.user_id, c.responsible_manager_id, c.id, 'initial_deposit', 'initial', c.initial_deposit,
-       COALESCE(c.initial_deposit_date, c.created_at::date)
-FROM clients c
-WHERE c.responsible_manager_id IS NOT NULL AND c.initial_deposit > 0
-ON CONFLICT (manager_id, client_id, kind, event_key) DO UPDATE SET
-  amount=EXCLUDED.amount, occurred_at=EXCLUDED.occurred_at;
+DO $backfill$
+BEGIN
+  INSERT INTO manager_notifications (user_id, manager_id, client_id, kind, event_key, amount, occurred_at)
+  SELECT c.user_id, c.responsible_manager_id, c.id, 'initial_deposit', 'initial', c.initial_deposit,
+         COALESCE(c.initial_deposit_date, c.created_at::date)
+  FROM clients c
+  WHERE c.responsible_manager_id IS NOT NULL AND c.initial_deposit > 0
+  ON CONFLICT (manager_id, client_id, kind, event_key) DO UPDATE SET
+    amount=EXCLUDED.amount, occurred_at=EXCLUDED.occurred_at;
+END
+$backfill$;
