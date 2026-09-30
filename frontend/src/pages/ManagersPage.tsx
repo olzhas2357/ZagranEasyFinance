@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { managersApi, type Manager, type ManagerSalaryReport } from '../api/managersApi';
+import { managersApi, type Manager, type ManagerNotification, type ManagerPaymentSummary, type ManagerSalaryReport } from '../api/managersApi';
 
 export function ManagersPage() {
   const [managers, setManagers] = useState<Manager[]>([]);
   const [salaryReport, setSalaryReport] = useState<ManagerSalaryReport[]>([]);
+  const [paymentSummary, setPaymentSummary] = useState<ManagerPaymentSummary[]>([]);
+  const [notifications, setNotifications] = useState<ManagerNotification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -17,12 +19,16 @@ export function ManagersPage() {
   const loadManagers = async () => {
     setLoading(true);
     try {
-      const [managersData, reportData] = await Promise.all([
+      const [managersData, reportData, paymentData, notificationData] = await Promise.all([
         managersApi.listActive(),
         managersApi.getSalaryReport(),
+        managersApi.getPaymentSummary(),
+        managersApi.getNotifications(),
       ]);
       setManagers(managersData);
       setSalaryReport(reportData);
+      setPaymentSummary(paymentData);
+      setNotifications(notificationData);
       setError(null);
     } catch {
       setError('Не удалось загрузить менеджеров. Проверьте, применена ли миграция managers.');
@@ -77,11 +83,26 @@ export function ManagersPage() {
         </div>
       </form>}
 
+      {notifications.length > 0 && <div className="card">
+        <div className="flex items-center justify-between mb-3"><h2 className="text-lg font-semibold">Уведомления об оплатах</h2><span className="text-xs text-slate-500">Непрочитано: {notifications.filter(item => !item.read_at).length}</span></div>
+        <div className="space-y-2">{notifications.slice(0, 10).map(item => <button key={item.id} type="button" onClick={async()=>{if(!item.read_at){await managersApi.markNotificationRead(item.id);setNotifications(current=>current.map(value=>value.id===item.id?{...value,read_at:new Date().toISOString()}:value))}}} className={`w-full text-left p-3 rounded-lg border ${item.read_at?'border-slate-800 bg-slate-900/30':'border-blue-500/30 bg-blue-500/10'}`}>
+          <div className="flex flex-wrap justify-between gap-2"><span className="text-sm text-slate-200"><strong>{item.manager_name}</strong>: клиент {item.client_name} {item.kind==='initial_deposit'?'внёс первоначальный взнос':'оплатил транш'}</span><span className="font-semibold text-emerald-300">+{formatCurrency(item.amount)} ₸</span></div>
+          <p className="text-xs text-slate-500 mt-1">{new Date(item.occurred_at).toLocaleDateString('ru-RU')}</p>
+        </button>)}</div>
+      </div>}
+
       <div className="card p-0 overflow-hidden">
         {loading ? <div className="p-8 text-center text-slate-500">Загрузка менеджеров...</div> : managers.length === 0 ? <div className="p-8 text-center text-slate-500">Менеджеров пока нет</div> : <table className="w-full text-sm">
           <thead className="bg-slate-800/60"><tr><th className="px-6 py-3 text-left text-slate-400">Имя</th><th className="px-6 py-3 text-left text-slate-400">Email</th><th className="px-6 py-3 text-left text-slate-400">Телефон</th><th className="px-6 py-3 text-left text-slate-400">Фикс. зарплата</th><th className="px-6 py-3 text-left text-slate-400">Дефолтная комиссия</th></tr></thead>
           <tbody>{managers.map((manager) => <tr key={manager.id} className="border-t border-slate-800"><td className="px-6 py-4 text-slate-200">{manager.name}</td><td className="px-6 py-4 text-slate-400">{manager.email || '-'}</td><td className="px-6 py-4 text-slate-400">{manager.phone || '-'}</td><td className="px-6 py-4 text-slate-200">{formatCurrency(manager.fixed_salary)} ₸</td><td className="px-6 py-4 text-slate-200">{manager.commission_percent_default}%</td></tr>)}</tbody>
         </table>}
+      </div>
+
+      <div>
+        <h2 className="text-lg font-semibold text-slate-200 mb-3">Оплаты клиентов по менеджерам</h2>
+        <div className="card p-0 overflow-x-auto">
+          {paymentSummary.length === 0 ? <div className="p-8 text-center text-slate-500">Нет данных</div> : <table className="w-full min-w-[900px] text-sm"><thead className="bg-slate-800/60"><tr><th className="px-5 py-3 text-left text-slate-400">Менеджер</th><th className="px-5 py-3 text-right text-slate-400">Клиентов</th><th className="px-5 py-3 text-right text-slate-400">Договоры</th><th className="px-5 py-3 text-right text-slate-400">Первоначальные</th><th className="px-5 py-3 text-right text-slate-400">Транши</th><th className="px-5 py-3 text-right text-slate-400">Всего получено</th><th className="px-5 py-3 text-right text-slate-400">Остаток</th></tr></thead><tbody>{paymentSummary.map(row=><tr key={row.manager_id} className="border-t border-slate-800"><td className="px-5 py-4 text-slate-200">{row.name}</td><td className="px-5 py-4 text-right">{row.client_count}</td><td className="px-5 py-4 text-right">{formatCurrency(row.contract_amount)} ₸</td><td className="px-5 py-4 text-right text-blue-300">{formatCurrency(row.initial_deposits)} ₸</td><td className="px-5 py-4 text-right text-emerald-300">{formatCurrency(row.installment_payments)} ₸</td><td className="px-5 py-4 text-right font-semibold text-emerald-300">{formatCurrency(row.total_paid)} ₸</td><td className="px-5 py-4 text-right text-amber-300">{formatCurrency(row.remaining)} ₸</td></tr>)}</tbody></table>}
+        </div>
       </div>
 
       <div>

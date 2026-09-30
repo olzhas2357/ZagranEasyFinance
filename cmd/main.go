@@ -84,6 +84,9 @@ func main() {
 	if err := appdb.EnsurePaymentScheduleSchema(context.Background(), db); err != nil {
 		log.Fatalf("could not initialize payment schedule schema: %v", err)
 	}
+	if err := appdb.EnsureManagerNotificationSchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize manager notification schema: %v", err)
+	}
 
 	// Repositories
 	userRepo := user.NewRepository(db)

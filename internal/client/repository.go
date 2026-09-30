@@ -84,6 +84,9 @@ func (r *repository) CreateClient(ctx context.Context, userID int, req *CreateCl
 	if err := r.ensureCompletionIncome(ctx, tx, client); err != nil {
 		return nil, err
 	}
+	if err := r.syncInitialDepositNotification(ctx, tx, client); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("failed to commit client creation: %w", err)
 	}
@@ -276,6 +279,9 @@ func (r *repository) UpdateClient(ctx context.Context, id int, userID int, req *
 	if err := r.ensureCompletionIncome(ctx, tx, client); err != nil {
 		return nil, err
 	}
+	if err := r.syncInitialDepositNotification(ctx, tx, client); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, fmt.Errorf("failed to commit client update: %w", err)
 	}
@@ -438,6 +444,25 @@ func (r *repository) ensureCompletionIncome(ctx context.Context, tx pgx.Tx, clie
 	return nil
 }
 
+func (r *repository) syncInitialDepositNotification(ctx context.Context, tx pgx.Tx, client *Client) error {
+	if client.ResponsibleManagerID == nil || client.InitialDeposit <= 0 {
+		return nil
+	}
+	date := client.CreatedAt
+	if client.InitialDepositDate != nil {
+		date = *client.InitialDepositDate
+	}
+	_, err := tx.Exec(ctx, `
+		INSERT INTO manager_notifications (user_id,manager_id,client_id,kind,event_key,amount,occurred_at)
+		VALUES ($1,$2,$3,'initial_deposit','initial',$4,$5)
+		ON CONFLICT (manager_id,client_id,kind,event_key) DO UPDATE SET amount=EXCLUDED.amount,occurred_at=EXCLUDED.occurred_at`,
+		client.UserID, *client.ResponsibleManagerID, client.ID, client.InitialDeposit, date)
+	if err != nil {
+		return fmt.Errorf("failed to sync manager payment notification: %w", err)
+	}
+	return nil
+}
+
 func (r *repository) GetReceipt(ctx context.Context, userID int, clientID int) (*ClientReceipt, error) {
 	var receipt ClientReceipt
 	query := `
@@ -529,6 +554,19 @@ func (r *repository) AssignClientManager(ctx context.Context, userID int, id int
 	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to assign client manager: %w", err)
+	}
+	if client.ResponsibleManagerID != nil && client.InitialDeposit > 0 {
+		date := client.CreatedAt
+		if client.InitialDepositDate != nil {
+			date = *client.InitialDepositDate
+		}
+		_, err = r.db.Exec(ctx, `INSERT INTO manager_notifications (user_id,manager_id,client_id,kind,event_key,amount,occurred_at)
+			VALUES ($1,$2,$3,'initial_deposit','initial',$4,$5)
+			ON CONFLICT (manager_id,client_id,kind,event_key) DO UPDATE SET amount=EXCLUDED.amount,occurred_at=EXCLUDED.occurred_at`,
+			client.UserID, *client.ResponsibleManagerID, client.ID, client.InitialDeposit, date)
+		if err != nil {
+			return nil, fmt.Errorf("failed to notify manager about initial deposit: %w", err)
+		}
 	}
 	return &client, nil
 }

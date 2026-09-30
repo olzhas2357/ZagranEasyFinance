@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import axios from 'axios'
 import { paymentsApi, type ClientPayment, type Installment } from '../api/paymentsApi'
 import type { Client } from '../types/client'
 
@@ -10,6 +11,16 @@ const today = () => {
 const money = (value: number) => new Intl.NumberFormat('ru-KZ').format(value) + ' ₸'
 const statusText: Record<Installment['status'], string> = {
   planned: 'Ожидается', partial: 'Частично', paid: 'Оплачено', overdue: 'Просрочено', cancelled: 'Отменено',
+}
+
+const apiError = (error: unknown, fallback: string) => {
+  if (axios.isAxiosError(error)) {
+    const data = error.response?.data
+    if (typeof data === 'string' && data.trim()) return data.trim()
+    if (data && typeof data === 'object' && 'error' in data && typeof data.error === 'string') return data.error
+    if (error.response?.status === 404) return 'API графика оплат не найден. Перезапустите или обновите backend.'
+  }
+  return fallback
 }
 
 export function PaymentSchedule({ client, onBack }: { client: Client; onBack: () => void }) {
@@ -27,7 +38,7 @@ export function PaymentSchedule({ client, onBack }: { client: Client; onBack: ()
       const [schedule, payments] = await Promise.all([paymentsApi.list(client.id), paymentsApi.history(client.id)])
       setItems(schedule); setHistory(payments); setError(null)
     }
-    catch { setError('Не удалось загрузить график оплат') }
+    catch (error) { setError(apiError(error, 'Не удалось загрузить график оплат')) }
     finally { setLoading(false) }
   }
   useEffect(() => { load() }, [client.id])
@@ -37,7 +48,7 @@ export function PaymentSchedule({ client, onBack }: { client: Client; onBack: ()
     try {
       await paymentsApi.create(client.id, { amount: Number(form.amount), due_date: form.due_date, notes: form.notes })
       setForm({ amount: '', due_date: '', notes: '' }); await load()
-    } catch { setError('Не удалось добавить транш') }
+    } catch (error) { setError(apiError(error, 'Не удалось добавить транш')) }
   }
 
   const acceptPayment = async (event: FormEvent) => {
@@ -46,7 +57,7 @@ export function PaymentSchedule({ client, onBack }: { client: Client; onBack: ()
     try {
       await paymentsApi.pay(paying.id, Number(payment.amount), payment.paid_at, payment.file)
       setPaying(null); setPayment({ amount: '', paid_at: today(), file: null }); await load()
-    } catch { setError('Не удалось принять оплату. Проверьте сумму и чек.') }
+    } catch (error) { setError(apiError(error, 'Не удалось принять оплату. Проверьте сумму и чек.')) }
   }
 
   return <div className="space-y-6">

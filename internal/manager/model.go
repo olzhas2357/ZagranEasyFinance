@@ -44,3 +44,27 @@ type ManagerSalaryReport struct {
 	CommissionAmount  float64 `json:"commission_amount"`
 	TotalSalary       float64 `json:"total_salary"`
 }
+
+type PaymentSummary struct {
+	ManagerID           int     `json:"manager_id"`
+	Name                string  `json:"name"`
+	ClientCount         int     `json:"client_count"`
+	ContractAmount      float64 `json:"contract_amount"`
+	InitialDeposits     float64 `json:"initial_deposits"`
+	InstallmentPayments float64 `json:"installment_payments"`
+	TotalPaid           float64 `json:"total_paid"`
+	Remaining           float64 `json:"remaining"`
+}
+
+type Notification struct {
+	ID          int        `json:"id"`
+	ManagerID   int        `json:"manager_id"`
+	ManagerName string     `json:"manager_name"`
+	ClientID    int        `json:"client_id"`
+	ClientName  string     `json:"client_name"`
+	Kind        string     `json:"kind"`
+	Amount      float64    `json:"amount"`
+	OccurredAt  time.Time  `json:"occurred_at"`
+	ReadAt      *time.Time `json:"read_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+}

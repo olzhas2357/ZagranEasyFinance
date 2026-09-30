@@ -16,6 +16,74 @@ type Repository interface {
 	Get(ctx context.Context, userID, id int) (*Manager, error)
 	Update(ctx context.Context, userID, id int, req *UpdateManagerRequest) (*Manager, error)
 	GetSalaryReport(ctx context.Context, userID int, managerID *int) ([]*ManagerSalaryReport, error)
+	GetPaymentSummary(ctx context.Context, userID int) ([]*PaymentSummary, error)
+	GetNotifications(ctx context.Context, userID int, managerID *int) ([]*Notification, error)
+	MarkNotificationRead(ctx context.Context, userID, id int) error
+}
+
+func (r *repository) GetPaymentSummary(ctx context.Context, userID int) ([]*PaymentSummary, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT m.id, m.name, COUNT(c.id),
+		       COALESCE(SUM(COALESCE(c.contract_amount,0)),0),
+		       COALESCE(SUM(COALESCE(c.initial_deposit,0)),0),
+		       COALESCE(SUM(COALESCE(cp.total,0)),0),
+		       COALESCE(SUM(COALESCE(c.initial_deposit,0) + COALESCE(cp.total,0)),0),
+		       COALESCE(SUM(GREATEST(COALESCE(c.contract_amount,0)-COALESCE(c.initial_deposit,0)-COALESCE(cp.total,0),0)),0)
+		FROM managers m
+		LEFT JOIN clients c ON c.responsible_manager_id=m.id AND c.user_id=m.user_id
+		LEFT JOIN LATERAL (SELECT SUM(amount) AS total FROM client_payments WHERE client_id=c.id AND user_id=m.user_id) cp ON TRUE
+		WHERE m.user_id=$1
+		GROUP BY m.id, m.name ORDER BY m.name`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("get manager payment summary: %w", err)
+	}
+	defer rows.Close()
+	result := make([]*PaymentSummary, 0)
+	for rows.Next() {
+		item := &PaymentSummary{}
+		if err := rows.Scan(&item.ManagerID, &item.Name, &item.ClientCount, &item.ContractAmount, &item.InitialDeposits, &item.InstallmentPayments, &item.TotalPaid, &item.Remaining); err != nil {
+			return nil, err
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
+}
+
+func (r *repository) GetNotifications(ctx context.Context, userID int, managerID *int) ([]*Notification, error) {
+	query := `SELECT n.id,n.manager_id,m.name,n.client_id,c.name,n.kind,n.amount,n.occurred_at,n.read_at,n.created_at
+		FROM manager_notifications n JOIN managers m ON m.id=n.manager_id JOIN clients c ON c.id=n.client_id
+		WHERE n.user_id=$1`
+	args := []interface{}{userID}
+	if managerID != nil {
+		query += " AND n.manager_id=$2"
+		args = append(args, *managerID)
+	}
+	query += " ORDER BY n.created_at DESC LIMIT 100"
+	rows, err := r.db.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("get manager notifications: %w", err)
+	}
+	defer rows.Close()
+	result := make([]*Notification, 0)
+	for rows.Next() {
+		item := &Notification{}
+		if err := rows.Scan(&item.ID, &item.ManagerID, &item.ManagerName, &item.ClientID, &item.ClientName, &item.Kind, &item.Amount, &item.OccurredAt, &item.ReadAt, &item.CreatedAt); err != nil {
+			return nil, err
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
+}
+
+func (r *repository) MarkNotificationRead(ctx context.Context, userID, id int) error {
+	result, err := r.db.Exec(ctx, `UPDATE manager_notifications SET read_at=COALESCE(read_at,NOW()) WHERE id=$1 AND user_id=$2`, id, userID)
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected() == 0 {
+		return fmt.Errorf("notification not found")
+	}
+	return nil
 }
 
 type repository struct{ db *pgxpool.Pool }
@@ -126,11 +194,11 @@ func (r *repository) GetSalaryReport(ctx context.Context, userID int, managerID 
 	query := `
 		SELECT m.id, m.name, m.fixed_salary, m.commission_percent_default,
 		       COUNT(c.id) AS client_count,
-		       COALESCE(SUM(c.initial_deposit) FILTER (WHERE c.initial_deposit > 0), 0) AS total_paid,
-		       COALESCE(SUM(c.initial_deposit * COALESCE(c.commission_percent, m.commission_percent_default) / 100.0)
-		                FILTER (WHERE c.initial_deposit > 0), 0) AS commission_amount
+		       COALESCE(SUM(COALESCE(c.initial_deposit,0) + COALESCE(cp.total,0)), 0) AS total_paid,
+		       COALESCE(SUM((COALESCE(c.initial_deposit,0) + COALESCE(cp.total,0)) * COALESCE(c.commission_percent, m.commission_percent_default) / 100.0), 0) AS commission_amount
 		FROM managers m
 		LEFT JOIN clients c ON c.responsible_manager_id = m.id AND c.user_id = m.user_id
+		LEFT JOIN LATERAL (SELECT SUM(amount) AS total FROM client_payments WHERE client_id=c.id AND user_id=m.user_id) cp ON TRUE
 		WHERE m.user_id = $1`
 	args := []interface{}{userID}
 	if managerID != nil {

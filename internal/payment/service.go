@@ -33,11 +33,11 @@ func (s *Service) Upcoming(ctx context.Context, userID, days int) ([]Installment
 
 func (s *Service) Create(ctx context.Context, userID, clientID int, req CreateInstallmentRequest) (*Installment, error) {
 	if req.Amount <= 0 {
-		return nil, fmt.Errorf("amount must be positive")
+		return nil, fmt.Errorf("сумма транша должна быть больше нуля")
 	}
 	dueDate, err := time.Parse("2006-01-02", req.DueDate)
 	if err != nil {
-		return nil, fmt.Errorf("invalid due_date")
+		return nil, fmt.Errorf("укажите корректную дату транша")
 	}
 	return s.repo.Create(ctx, userID, clientID, req.Amount, dueDate, req.Notes)
 }
@@ -48,18 +48,18 @@ func (s *Service) Delete(ctx context.Context, userID, id int) error {
 
 func (s *Service) Record(ctx context.Context, userID, installmentID int, amount float64, paidAt string, header *multipart.FileHeader, file multipart.File) (*Payment, error) {
 	if amount <= 0 {
-		return nil, fmt.Errorf("amount must be positive")
+		return nil, fmt.Errorf("сумма оплаты должна быть больше нуля")
 	}
 	date, err := time.Parse("2006-01-02", paidAt)
 	if err != nil {
-		return nil, fmt.Errorf("invalid paid_at")
+		return nil, fmt.Errorf("укажите корректную дату оплаты")
 	}
 	if header.Size <= 0 || header.Size > MaxReceiptSize {
-		return nil, fmt.Errorf("receipt must be between 1 byte and 10MB")
+		return nil, fmt.Errorf("чек должен быть размером не более 10 МБ")
 	}
 	mimeType := header.Header.Get("Content-Type")
 	if !allowedReceiptTypes[mimeType] {
-		return nil, fmt.Errorf("receipt must be PDF, JPEG, PNG or WEBP")
+		return nil, fmt.Errorf("чек должен быть в формате PDF, JPEG, PNG или WEBP")
 	}
 	dir := filepath.Join(s.baseDir, "payment-receipts")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

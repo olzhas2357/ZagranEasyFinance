@@ -36,6 +36,30 @@ export interface ManagerSalaryReport {
   total_salary: number;
 }
 
+export interface ManagerPaymentSummary {
+  manager_id: number;
+  name: string;
+  client_count: number;
+  contract_amount: number;
+  initial_deposits: number;
+  installment_payments: number;
+  total_paid: number;
+  remaining: number;
+}
+
+export interface ManagerNotification {
+  id: number;
+  manager_id: number;
+  manager_name: string;
+  client_id: number;
+  client_name: string;
+  kind: 'initial_deposit' | 'installment_payment';
+  amount: number;
+  occurred_at: string;
+  read_at?: string;
+  created_at: string;
+}
+
 class ManagersApiClient {
   private client: AxiosInstance;
 
@@ -64,6 +88,20 @@ class ManagersApiClient {
   async getSalaryReport(): Promise<ManagerSalaryReport[]> {
     const response = await this.client.get<ManagerSalaryReport[]>('/salary-report');
     return response.data || [];
+  }
+
+  async getPaymentSummary(): Promise<ManagerPaymentSummary[]> {
+    const response = await this.client.get<ManagerPaymentSummary[]>('/payment-summary');
+    return response.data || [];
+  }
+
+  async getNotifications(): Promise<ManagerNotification[]> {
+    const response = await this.client.get<ManagerNotification[]>('/notifications');
+    return response.data || [];
+  }
+
+  async markNotificationRead(id: number): Promise<void> {
+    await this.client.patch(`/notifications/${id}/read`);
   }
 }
 

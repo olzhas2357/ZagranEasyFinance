@@ -87,7 +87,7 @@ func (r *Repository) Create(ctx context.Context, userID, clientID int, amount fl
 		RETURNING id, client_id, amount, paid_amount, due_date, status, notes`, userID, clientID, amount, dueDate, notes).
 		Scan(&item.ID, &item.ClientID, &item.Amount, &item.PaidAmount, &item.DueDate, &item.Status, &item.Notes)
 	if err == pgx.ErrNoRows {
-		return nil, fmt.Errorf("client not found or schedule exceeds the unpaid contract balance")
+		return nil, fmt.Errorf("клиент не найден или сумма графика превышает неоплаченный остаток договора")
 	}
 	if err != nil {
 		return nil, err
@@ -100,7 +100,7 @@ func (r *Repository) Delete(ctx context.Context, userID, id int) error {
 	var clientID int
 	err := r.db.QueryRow(ctx, `DELETE FROM payment_installments WHERE id=$1 AND user_id=$2 AND paid_amount=0 RETURNING client_id`, id, userID).Scan(&clientID)
 	if err == pgx.ErrNoRows {
-		return fmt.Errorf("installment not found or already has payments")
+		return fmt.Errorf("транш не найден или по нему уже есть оплаты")
 	}
 	if err != nil {
 		return err
@@ -131,7 +131,7 @@ func (r *Repository) RecordPayment(ctx context.Context, userID, installmentID in
 		return nil, err
 	}
 	if amount > total-alreadyPaid+0.001 {
-		return nil, fmt.Errorf("payment exceeds installment balance")
+		return nil, fmt.Errorf("сумма оплаты превышает остаток транша")
 	}
 
 	var transactionID int
@@ -150,6 +150,14 @@ func (r *Repository) RecordPayment(ctx context.Context, userID, installmentID in
 		RETURNING id, installment_id, amount, paid_at, receipt_file_name`, userID, clientID, installmentID, transactionID, amount, paidAt,
 		receipt.FileName, receipt.FilePath, receipt.FileSize, receipt.MimeType).
 		Scan(&payment.ID, &payment.InstallmentID, &payment.Amount, &payment.PaidAt, &payment.ReceiptName)
+	if err != nil {
+		return nil, err
+	}
+	_, err = tx.Exec(ctx, `
+		INSERT INTO manager_notifications (user_id,manager_id,client_id,payment_id,kind,event_key,amount,occurred_at)
+		SELECT $1,c.responsible_manager_id,$2,$3,'installment_payment','payment:' || $3::text,$4,$5
+		FROM clients c WHERE c.id=$2 AND c.user_id=$1 AND c.responsible_manager_id IS NOT NULL
+		ON CONFLICT (manager_id,client_id,kind,event_key) DO NOTHING`, userID, clientID, payment.ID, amount, paidAt)
 	if err != nil {
 		return nil, err
 	}

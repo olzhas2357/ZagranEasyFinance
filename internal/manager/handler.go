@@ -17,13 +17,74 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Post("/", h.Create)
 	r.Get("/", h.List)
 	r.Get("/salary-report", h.GetSalaryReport)
+	r.Get("/payment-summary", h.GetPaymentSummary)
+	r.Get("/notifications", h.GetNotifications)
+	r.Patch("/notifications/{notificationID}/read", h.MarkNotificationRead)
 	r.Get("/{id}", h.Get)
 	r.Get("/{id}/salary-report", h.GetManagerSalaryReport)
 	r.Patch("/{id}", h.Update)
 	r.Patch("/{id}/deactivate", h.Deactivate)
 }
 
-func userID(r *http.Request) (int, bool)     { id := middleware.GetAccountID(r.Context()); return id, id != 0 }
+func (h *Handler) GetPaymentSummary(w http.ResponseWriter, r *http.Request) {
+	uid, ok := userID(r)
+	if !ok {
+		http.Error(w, "Unauthorized", 401)
+		return
+	}
+	items, err := h.service.GetPaymentSummary(r.Context(), uid)
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	writeJSON(w, items)
+}
+
+func (h *Handler) GetNotifications(w http.ResponseWriter, r *http.Request) {
+	uid, ok := userID(r)
+	if !ok {
+		http.Error(w, "Unauthorized", 401)
+		return
+	}
+	var filter *int
+	if raw := r.URL.Query().Get("manager_id"); raw != "" {
+		id, err := strconv.Atoi(raw)
+		if err != nil {
+			http.Error(w, "Invalid manager ID", 400)
+			return
+		}
+		filter = &id
+	}
+	items, err := h.service.GetNotifications(r.Context(), uid, filter)
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	writeJSON(w, items)
+}
+
+func (h *Handler) MarkNotificationRead(w http.ResponseWriter, r *http.Request) {
+	uid, ok := userID(r)
+	if !ok {
+		http.Error(w, "Unauthorized", 401)
+		return
+	}
+	id, err := strconv.Atoi(chi.URLParam(r, "notificationID"))
+	if err != nil {
+		http.Error(w, "Invalid notification ID", 400)
+		return
+	}
+	if err := h.service.MarkNotificationRead(r.Context(), uid, id); err != nil {
+		http.Error(w, err.Error(), 404)
+		return
+	}
+	w.WriteHeader(204)
+}
+
+func userID(r *http.Request) (int, bool) {
+	id := middleware.GetAccountID(r.Context())
+	return id, id != 0
+}
 func managerID(r *http.Request) (int, error) { return strconv.Atoi(chi.URLParam(r, "id")) }
 func writeJSON(w http.ResponseWriter, value interface{}) {
 	w.Header().Set("Content-Type", "application/json")
