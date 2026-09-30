@@ -17,6 +17,7 @@ export default function ClientsPage() {
   const [newClientFunnel, setNewClientFunnel] = useState<Funnel>(Funnel.SALES);
   const [newClientStageId, setNewClientStageId] = useState(1);
   const [statusFilter, setStatusFilter] = useState<ClientStatus | 'all'>('all');
+  const [receipts, setReceipts] = useState<Record<number, string>>({});
 
   useEffect(() => {
     loadData();
@@ -25,6 +26,8 @@ export default function ClientsPage() {
   const loadData = async () => {
     setLoading(true);
     try {
+      const receiptList = await clientsApi.getReceipts().catch(() => []);
+      setReceipts(Object.fromEntries(receiptList.map((receipt) => [receipt.clientId, receipt.fileName])));
       if (viewMode === 'kanban') {
         const data = await clientsApi.getClients();
         setKanbanBoard({
@@ -41,6 +44,16 @@ export default function ClientsPage() {
       console.error('Failed to load clients:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const downloadReceipt = async (clientId: number) => {
+    const fileName = receipts[clientId];
+    if (!fileName) return;
+    try {
+      await clientsApi.downloadReceipt(clientId, fileName);
+    } catch (error) {
+      console.error('Failed to download receipt:', error);
     }
   };
 
@@ -146,13 +159,14 @@ export default function ClientsPage() {
                 <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Сумма (₸)</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Статус</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Email</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Чек</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Действия</th>
               </tr>
             </thead>
             <tbody>
               {clients.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-slate-500">
+                  <td colSpan={7} className="px-6 py-8 text-center text-slate-500">
                     Нет клиентов
                   </td>
                 </tr>
@@ -180,6 +194,18 @@ export default function ClientsPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-slate-400">{client.email || '-'}</td>
+                    <td className="px-6 py-4">
+                      {receipts[client.id] ? (
+                        <button
+                          type="button"
+                          onClick={() => downloadReceipt(client.id)}
+                          className="text-emerald-400 hover:text-emerald-300 text-sm"
+                          title={receipts[client.id]}
+                        >
+                          Скачать чек
+                        </button>
+                      ) : <span className="text-slate-600 text-sm">Нет</span>}
+                    </td>
                     <td className="px-6 py-4 space-x-2">
                       <button
                         onClick={() => {
@@ -216,6 +242,8 @@ export default function ClientsPage() {
             setShowForm(true);
           }}
           onReload={loadData}
+          receipts={receipts}
+          onDownloadReceipt={downloadReceipt}
         />
       )}
     </div>
@@ -238,11 +266,15 @@ function FunnelKanban({
   onEdit,
   onCreate,
   onReload,
+  receipts,
+  onDownloadReceipt,
 }: {
   clients: Client[];
   onEdit: (client: Client) => void;
   onCreate: (funnel: Funnel, stageId: number) => void;
   onReload: () => void;
+  receipts: Record<number, string>;
+  onDownloadReceipt: (clientId: number) => void;
 }) {
   const [draggedClient, setDraggedClient] = useState<Client | null>(null);
   const [boardClients, setBoardClients] = useState<Client[]>(clients);
@@ -283,6 +315,12 @@ function FunnelKanban({
                 <p className="font-medium text-sm text-slate-200">{client.name}</p>
                 <p className="text-xs text-slate-500">{client.service || 'Без услуги'}</p>
                 <p className="text-xs font-semibold text-blue-300 mt-1">{client.contractAmount?.toLocaleString('ru-RU') || '-'} ₸</p>
+                {receipts[client.id] && <button
+                  type="button"
+                  onClick={(event) => { event.stopPropagation(); onDownloadReceipt(client.id); }}
+                  className="text-xs text-emerald-400 hover:text-emerald-300 mt-2"
+                  title={receipts[client.id]}
+                >Скачать чек</button>}
               </div>)}
             </div>
           </div>;

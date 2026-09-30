@@ -25,6 +25,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Post("/", h.CreateClient)
 	r.Get("/", h.GetClients)
 	r.Get("/kanban/board", h.GetKanbanBoard)
+	r.Get("/receipts", h.GetReceipts)
 	r.Get("/{id}", h.GetClient)
 	r.Patch("/{id}", h.UpdateClient)
 	r.Patch("/{id}/stage", h.UpdateClientStage)
@@ -32,6 +33,21 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Post("/{id}/receipt", h.AttachReceipt)
 	r.Get("/{id}/receipt", h.DownloadReceipt)
 	r.Delete("/{id}", h.DeleteClient)
+}
+
+func (h *Handler) GetReceipts(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetAccountID(r.Context())
+	if userID == 0 {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	receipts, err := h.service.GetReceipts(r.Context(), userID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(receipts)
 }
 
 func (h *Handler) AttachReceipt(w http.ResponseWriter, r *http.Request) {

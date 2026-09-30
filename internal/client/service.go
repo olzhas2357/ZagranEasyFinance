@@ -23,6 +23,7 @@ type Service interface {
 	AssignClientManager(ctx context.Context, userID int, id int, req *AssignClientManagerRequest) (*ClientResponse, error)
 	AttachReceipt(ctx context.Context, userID int, clientID int, header *multipart.FileHeader, file multipart.File) error
 	OpenReceipt(ctx context.Context, userID int, clientID int) (*ClientReceipt, *os.File, error)
+	GetReceipts(ctx context.Context, userID int) ([]ClientReceiptResponse, error)
 }
 
 // service implements Service
@@ -207,6 +208,10 @@ func (s *service) OpenReceipt(ctx context.Context, userID int, clientID int) (*C
 		return nil, nil, fmt.Errorf("failed to open receipt: %w", err)
 	}
 	return receipt, file, nil
+}
+
+func (s *service) GetReceipts(ctx context.Context, userID int) ([]ClientReceiptResponse, error) {
+	return s.repo.GetReceipts(ctx, userID)
 }
 
 // GetKanbanBoard retrieves clients grouped by status for kanban view

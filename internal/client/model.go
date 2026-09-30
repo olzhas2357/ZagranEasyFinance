@@ -114,6 +114,11 @@ type ClientReceipt struct {
 	UpdatedAt time.Time
 }
 
+type ClientReceiptResponse struct {
+	ClientID int    `json:"client_id"`
+	FileName string `json:"file_name"`
+}
+
 // ClientResponse is the response DTO for a client
 type ClientResponse struct {
 	ID                   int          `json:"id"`

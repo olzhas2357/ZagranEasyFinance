@@ -31,6 +31,11 @@ type ServerClient = {
   updated_at: string;
 };
 
+export type ClientReceiptInfo = {
+  clientId: number;
+  fileName: string;
+};
+
 function toClient(client: ServerClient): Client {
   return {
     id: client.id,
@@ -172,6 +177,26 @@ class ClientsApiClient {
     await this.client.post(`/${id}/receipt`, data, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
+  }
+
+  async getReceipts(): Promise<ClientReceiptInfo[]> {
+    const response = await this.client.get<Array<{ client_id: number; file_name: string }>>('/receipts');
+    return response.data.map((receipt) => ({
+      clientId: receipt.client_id,
+      fileName: receipt.file_name,
+    }));
+  }
+
+  async downloadReceipt(id: number, fileName: string): Promise<void> {
+    const response = await this.client.get<Blob>(`/${id}/receipt`, { responseType: 'blob' });
+    const url = URL.createObjectURL(response.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   }
 
   /**

@@ -21,6 +21,7 @@ type Repository interface {
 	UpdateClientStage(ctx context.Context, userID int, id int, req *UpdateClientStageRequest) (*Client, error)
 	AssignClientManager(ctx context.Context, userID int, id int, req *AssignClientManagerRequest) (*Client, error)
 	GetReceipt(ctx context.Context, userID int, clientID int) (*ClientReceipt, error)
+	GetReceipts(ctx context.Context, userID int) ([]ClientReceiptResponse, error)
 	UpsertReceipt(ctx context.Context, receipt *ClientReceipt) error
 }
 
@@ -454,6 +455,28 @@ func (r *repository) GetReceipt(ctx context.Context, userID int, clientID int) (
 		return nil, fmt.Errorf("failed to get receipt: %w", err)
 	}
 	return &receipt, nil
+}
+
+func (r *repository) GetReceipts(ctx context.Context, userID int) ([]ClientReceiptResponse, error) {
+	rows, err := r.db.Query(ctx, `
+		SELECT client_id, file_name
+		FROM client_receipts
+		WHERE user_id = $1
+		ORDER BY updated_at DESC`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list client receipts: %w", err)
+	}
+	defer rows.Close()
+
+	receipts := make([]ClientReceiptResponse, 0)
+	for rows.Next() {
+		var receipt ClientReceiptResponse
+		if err := rows.Scan(&receipt.ClientID, &receipt.FileName); err != nil {
+			return nil, fmt.Errorf("failed to scan client receipt: %w", err)
+		}
+		receipts = append(receipts, receipt)
+	}
+	return receipts, rows.Err()
 }
 
 func (r *repository) UpsertReceipt(ctx context.Context, receipt *ClientReceipt) error {
