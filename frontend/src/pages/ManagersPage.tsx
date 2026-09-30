@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
+import axios from 'axios';
 import { managersApi, type Manager, type ManagerNotification, type ManagerPaymentSummary, type ManagerSalaryReport } from '../api/managersApi';
 import { useAuth } from '../context/AuthContext';
 
@@ -19,22 +20,37 @@ export function ManagersPage() {
   const [fixedSalary, setFixedSalary] = useState('');
   const [commission, setCommission] = useState('');
 
+  const errorMessage = (reason: unknown, fallback: string) => {
+    if (axios.isAxiosError(reason)) {
+      const data = reason.response?.data;
+      if (typeof data === 'string' && data.trim()) return data.trim();
+      if (reason.response?.status === 404) return `${fallback}: API не найден, обновите backend`;
+      if (reason.response?.status === 403) return `${fallback}: аккаунт менеджера не связан с профилем (проверьте email)`;
+    }
+    return fallback;
+  };
+
   const loadManagers = async () => {
     setLoading(true);
     try {
-      const [managersData, reportData, paymentData, notificationData] = await Promise.all([
-        managersApi.listActive(),
+      const managersData = await managersApi.listActive();
+      setManagers(managersData);
+      const [reportResult, paymentResult, notificationResult] = await Promise.allSettled([
         managersApi.getSalaryReport(),
         managersApi.getPaymentSummary(),
         managersApi.getNotifications(),
       ]);
-      setManagers(managersData);
-      setSalaryReport(reportData);
-      setPaymentSummary(paymentData);
-      setNotifications(notificationData);
-      setError(null);
-    } catch {
-      setError('Не удалось загрузить менеджеров. Проверьте, применена ли миграция managers.');
+      setSalaryReport(reportResult.status === 'fulfilled' ? reportResult.value : []);
+      setPaymentSummary(paymentResult.status === 'fulfilled' ? paymentResult.value : []);
+      setNotifications(notificationResult.status === 'fulfilled' ? notificationResult.value : []);
+      const failures = [
+        reportResult.status === 'rejected' ? errorMessage(reportResult.reason, 'Не удалось загрузить расчёт зарплаты') : '',
+        paymentResult.status === 'rejected' ? errorMessage(paymentResult.reason, 'Не удалось загрузить сводку оплат') : '',
+        notificationResult.status === 'rejected' ? errorMessage(notificationResult.reason, 'Не удалось загрузить уведомления') : '',
+      ].filter(Boolean);
+      setError(failures.length ? failures.join(' · ') : null);
+    } catch (reason) {
+      setError(errorMessage(reason, 'Не удалось загрузить список менеджеров'));
     } finally {
       setLoading(false);
     }
