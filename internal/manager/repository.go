@@ -98,6 +98,7 @@ type repository struct{ db *pgxpool.Pool }
 func NewRepository(db *pgxpool.Pool) Repository { return &repository{db: db} }
 
 const columns = `id, user_id, name, email, phone, fixed_salary, commission_percent_default, is_active, created_at, updated_at`
+const qualifiedColumns = `m.id, m.user_id, m.name, m.email, m.phone, m.fixed_salary, m.commission_percent_default, m.is_active, m.created_at, m.updated_at`
 
 func scan(row pgx.Row) (*Manager, error) {
 	m := &Manager{}
@@ -111,13 +112,34 @@ func (r *repository) ResolveByLoginUser(ctx context.Context, userID, loginUserID
 			SELECT 1 FROM users u WHERE u.id=$2 AND u.email IS NOT NULL AND m.email IS NOT NULL AND lower(u.email)=lower(m.email)
 		))`, userID, loginUserID))
 	if err == pgx.ErrNoRows {
-		return nil, fmt.Errorf("manager account is not linked to a manager profile")
+		m, err = scan(r.db.QueryRow(ctx, `
+			WITH matches AS (
+				SELECT m.id
+				FROM managers m CROSS JOIN users u
+				WHERE m.user_id=$1 AND u.id=$2 AND m.login_user_id IS NULL
+				  AND lower(regexp_replace(trim(m.name), '\s+', ' ', 'g')) =
+				      lower(regexp_replace(trim(u.first_name || ' ' || u.last_name), '\s+', ' ', 'g'))
+			), single_match AS (
+				SELECT MIN(id) AS id FROM matches HAVING COUNT(*)=1
+			)
+			UPDATE managers m SET login_user_id=$2
+			FROM single_match s WHERE m.id=s.id
+			RETURNING `+qualifiedColumns, userID, loginUserID))
+	}
+	if err == pgx.ErrNoRows {
+		return nil, fmt.Errorf("аккаунт менеджера не связан с профилем: email или ФИО должны совпадать")
 	}
 	return m, err
 }
 
 func (r *repository) Create(ctx context.Context, userID int, req *CreateManagerRequest) (*Manager, error) {
-	return scan(r.db.QueryRow(ctx, `INSERT INTO managers (user_id, name, email, phone, fixed_salary, commission_percent_default) VALUES ($1,$2,$3,$4,$5,$6) RETURNING `+columns, userID, req.Name, req.Email, req.Phone, req.FixedSalary, req.CommissionPercentDefault))
+	return scan(r.db.QueryRow(ctx, `
+		INSERT INTO managers (user_id, name, email, phone, fixed_salary, commission_percent_default, login_user_id)
+		VALUES ($1,$2,$3,$4,$5,$6,(
+			SELECT u.id FROM users u JOIN companies c ON c.id=u.company_id
+			WHERE c.owner_user_id=$1 AND u.role='manager' AND u.email IS NOT NULL AND $3::text <> '' AND lower(u.email)=lower($3::text)
+			LIMIT 1
+		)) RETURNING `+columns, userID, req.Name, req.Email, req.Phone, req.FixedSalary, req.CommissionPercentDefault))
 }
 
 func (r *repository) List(ctx context.Context, userID int, activeOnly bool) ([]*Manager, error) {
