@@ -78,11 +78,11 @@ func (r *Repository) Create(ctx context.Context, userID, clientID int, amount fl
 	var item Installment
 	err := r.db.QueryRow(ctx, `
 		INSERT INTO payment_installments (user_id, client_id, amount, due_date, notes)
-		SELECT $1, $2, $3, $4, $5
+		SELECT $1::int, $2::int, $3::numeric, $4::date, $5::text
 		FROM clients c
 		WHERE c.id=$2 AND c.user_id=$1
 		  AND (COALESCE(c.contract_amount,0) <= 0 OR
-		       COALESCE((SELECT SUM(amount) FROM payment_installments WHERE client_id=$2 AND status <> 'cancelled'),0) + $3
+		       COALESCE((SELECT SUM(amount) FROM payment_installments WHERE client_id=$2::int AND status <> 'cancelled'),0) + $3::numeric
 		       <= GREATEST(COALESCE(c.contract_amount,0)-COALESCE(c.initial_deposit,0),0))
 		RETURNING id, client_id, amount, paid_amount, due_date, status, notes`, userID, clientID, amount, dueDate, notes).
 		Scan(&item.ID, &item.ClientID, &item.Amount, &item.PaidAmount, &item.DueDate, &item.Status, &item.Notes)
@@ -155,7 +155,7 @@ func (r *Repository) RecordPayment(ctx context.Context, userID, installmentID in
 	}
 	_, err = tx.Exec(ctx, `
 		INSERT INTO manager_notifications (user_id,manager_id,client_id,payment_id,kind,event_key,amount,occurred_at)
-		SELECT $1,c.responsible_manager_id,$2,$3,'installment_payment','payment:' || $3::text,$4,$5
+		SELECT $1::int,c.responsible_manager_id,$2::int,$3::int,'installment_payment',concat('payment:', $3::int),$4::numeric,$5::date
 		FROM clients c WHERE c.id=$2 AND c.user_id=$1 AND c.responsible_manager_id IS NOT NULL
 		ON CONFLICT (manager_id,client_id,kind,event_key) DO NOTHING`, userID, clientID, payment.ID, amount, paidAt)
 	if err != nil {
