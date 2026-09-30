@@ -55,6 +55,9 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		Page:     page,
 		PageSize: pageSize,
 	}
+	if middleware.GetRole(r.Context()) == "manager" {
+		f.ManagerLoginUserID = middleware.GetUserID(r.Context())
+	}
 
 	txs, total, err := h.service.List(r.Context(), f)
 	if err != nil {
@@ -76,7 +79,12 @@ func (h *Handler) GetByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	t, err := h.service.GetByID(r.Context(), id, userID)
+	var t *Transaction
+	if middleware.GetRole(r.Context()) == "manager" {
+		t, err = h.service.GetByIDForManager(r.Context(), id, userID, middleware.GetUserID(r.Context()))
+	} else {
+		t, err = h.service.GetByID(r.Context(), id, userID)
+	}
 	if err != nil {
 		http.Error(w, "not found", http.StatusNotFound)
 		return

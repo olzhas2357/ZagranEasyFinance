@@ -1,6 +1,9 @@
 package middleware
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+)
 
 var rolePermissions = map[string]map[string]string{
 	"owner":               {"*": "write"},
@@ -8,7 +11,7 @@ var rolePermissions = map[string]map[string]string{
 	"director":            {"dashboard": "read", "transactions": "write", "clients": "write", "employees": "write", "managers": "write", "salaries": "write", "plans": "write", "documents": "write", "month_closures": "write"},
 	"operations_director": {"dashboard": "read", "transactions": "write", "clients": "write", "employees": "write", "managers": "write", "salaries": "read", "plans": "write", "documents": "write", "month_closures": "write"},
 	"sales_head":          {"dashboard": "read", "clients": "write", "managers": "write"},
-	"manager":             {"dashboard": "read", "clients": "write", "managers": "read"},
+	"manager":             {"transactions": "read", "clients": "write", "managers": "read"},
 	"accountant":          {"dashboard": "read", "transactions": "write", "salaries": "write", "plans": "write", "documents": "write", "month_closures": "write"},
 	"viewer":              {"dashboard": "read", "transactions": "read", "clients": "read", "plans": "read", "documents": "read"},
 }
@@ -33,11 +36,17 @@ func Permissions(role string) map[string]string {
 func RequireResource(resource string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			role := GetRole(r.Context())
+			if role == "manager" && resource == "managers" && r.Method == http.MethodPatch &&
+				strings.HasPrefix(r.URL.Path, "/api/managers/notifications/") && strings.HasSuffix(r.URL.Path, "/read") {
+				next.ServeHTTP(w, r)
+				return
+			}
 			action := "write"
 			if r.Method == http.MethodGet || r.Method == http.MethodHead {
 				action = "read"
 			}
-			if !Can(GetRole(r.Context()), resource, action) {
+			if !Can(role, resource, action) {
 				http.Error(w, "access denied", http.StatusForbidden)
 				return
 			}

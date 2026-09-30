@@ -84,11 +84,19 @@ func (r *Repository) ListByCompany(ctx context.Context, companyID int) ([]User, 
 }
 
 func (r *Repository) CreateCompanyUser(ctx context.Context, u *User) error {
-	return r.db.QueryRow(ctx, `
+	err := r.db.QueryRow(ctx, `
 		INSERT INTO users (first_name, last_name, email, password_hash, company_id, role, is_active)
 		VALUES ($1,$2,$3,$4,$5,$6,TRUE)
 		RETURNING id, created_at`, u.FirstName, u.LastName, u.Email, u.PasswordHash,
 		u.CompanyID, u.Role).Scan(&u.ID, &u.CreatedAt)
+	if err != nil {
+		return err
+	}
+	if u.Role == "manager" && u.Email != nil {
+		_, err = r.db.Exec(ctx, `UPDATE managers m SET login_user_id=$1 FROM companies c
+			WHERE c.id=$2 AND m.user_id=c.owner_user_id AND lower(m.email)=lower($3) AND m.login_user_id IS NULL`, u.ID, u.CompanyID, *u.Email)
+	}
+	return err
 }
 
 func (r *Repository) UpdateCompanyUser(ctx context.Context, companyID, id int, req UpdateRequest, passwordHash *string) error {

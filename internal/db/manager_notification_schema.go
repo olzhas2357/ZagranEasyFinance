@@ -9,6 +9,19 @@ import (
 
 func EnsureManagerNotificationSchema(ctx context.Context, pool *pgxpool.Pool) error {
 	const schema = `
+ALTER TABLE managers ADD COLUMN IF NOT EXISTS login_user_id INT REFERENCES users(id) ON DELETE SET NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_managers_login_user ON managers(login_user_id) WHERE login_user_id IS NOT NULL;
+
+UPDATE managers m
+SET login_user_id = u.id
+FROM users u, companies c
+WHERE c.owner_user_id = m.user_id
+  AND u.company_id = c.id
+  AND u.role = 'manager'
+  AND u.email IS NOT NULL AND m.email IS NOT NULL
+  AND lower(u.email) = lower(m.email)
+  AND m.login_user_id IS NULL;
+
 CREATE TABLE IF NOT EXISTS manager_notifications (
     id SERIAL PRIMARY KEY,
     user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -32,7 +32,12 @@ func (h *Handler) GetPaymentSummary(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unauthorized", 401)
 		return
 	}
-	items, err := h.service.GetPaymentSummary(r.Context(), uid)
+	filter, err := h.managerFilter(r, uid)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusForbidden)
+		return
+	}
+	items, err := h.service.GetPaymentSummary(r.Context(), uid, filter)
 	if err != nil {
 		http.Error(w, err.Error(), 500)
 		return
@@ -46,14 +51,20 @@ func (h *Handler) GetNotifications(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unauthorized", 401)
 		return
 	}
-	var filter *int
-	if raw := r.URL.Query().Get("manager_id"); raw != "" {
-		id, err := strconv.Atoi(raw)
-		if err != nil {
-			http.Error(w, "Invalid manager ID", 400)
-			return
+	filter, err := h.managerFilter(r, uid)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusForbidden)
+		return
+	}
+	if filter == nil {
+		if raw := r.URL.Query().Get("manager_id"); raw != "" {
+			id, err := strconv.Atoi(raw)
+			if err != nil {
+				http.Error(w, "Invalid manager ID", 400)
+				return
+			}
+			filter = &id
 		}
-		filter = &id
 	}
 	items, err := h.service.GetNotifications(r.Context(), uid, filter)
 	if err != nil {
@@ -74,6 +85,29 @@ func (h *Handler) MarkNotificationRead(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid notification ID", 400)
 		return
 	}
+	filter, resolveErr := h.managerFilter(r, uid)
+	if resolveErr != nil {
+		http.Error(w, resolveErr.Error(), http.StatusForbidden)
+		return
+	}
+	if filter != nil {
+		items, listErr := h.service.GetNotifications(r.Context(), uid, filter)
+		if listErr != nil {
+			http.Error(w, listErr.Error(), http.StatusInternalServerError)
+			return
+		}
+		allowed := false
+		for _, item := range items {
+			if item.ID == id {
+				allowed = true
+				break
+			}
+		}
+		if !allowed {
+			http.Error(w, "access denied", http.StatusForbidden)
+			return
+		}
+	}
 	if err := h.service.MarkNotificationRead(r.Context(), uid, id); err != nil {
 		http.Error(w, err.Error(), 404)
 		return
@@ -89,6 +123,17 @@ func managerID(r *http.Request) (int, error) { return strconv.Atoi(chi.URLParam(
 func writeJSON(w http.ResponseWriter, value interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(value)
+}
+
+func (h *Handler) managerFilter(r *http.Request, accountID int) (*int, error) {
+	if middleware.GetRole(r.Context()) != "manager" {
+		return nil, nil
+	}
+	m, err := h.service.ResolveByLoginUser(r.Context(), accountID, middleware.GetUserID(r.Context()))
+	if err != nil {
+		return nil, err
+	}
+	return &m.ID, nil
 }
 
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
@@ -118,6 +163,15 @@ func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	activeOnly := r.URL.Query().Get("active") != "false"
+	if middleware.GetRole(r.Context()) == "manager" {
+		m, err := h.service.ResolveByLoginUser(r.Context(), uid, middleware.GetUserID(r.Context()))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusForbidden)
+			return
+		}
+		writeJSON(w, []*Manager{m})
+		return
+	}
 	items, err := h.service.List(r.Context(), uid, activeOnly)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -135,6 +189,10 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	id, err := managerID(r)
 	if err != nil {
 		http.Error(w, "Invalid manager ID", http.StatusBadRequest)
+		return
+	}
+	if filter, resolveErr := h.managerFilter(r, uid); resolveErr != nil || (filter != nil && *filter != id) {
+		http.Error(w, "access denied", http.StatusForbidden)
 		return
 	}
 	m, err := h.service.Get(r.Context(), uid, id)
@@ -194,7 +252,12 @@ func (h *Handler) GetSalaryReport(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	report, err := h.service.GetSalaryReport(r.Context(), uid, nil)
+	filter, err := h.managerFilter(r, uid)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusForbidden)
+		return
+	}
+	report, err := h.service.GetSalaryReport(r.Context(), uid, filter)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
@@ -211,6 +274,10 @@ func (h *Handler) GetManagerSalaryReport(w http.ResponseWriter, r *http.Request)
 	id, err := managerID(r)
 	if err != nil {
 		http.Error(w, "Invalid manager ID", http.StatusBadRequest)
+		return
+	}
+	if filter, resolveErr := h.managerFilter(r, uid); resolveErr != nil || (filter != nil && *filter != id) {
+		http.Error(w, "access denied", http.StatusForbidden)
 		return
 	}
 	report, err := h.service.GetSalaryReport(r.Context(), uid, &id)

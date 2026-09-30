@@ -16,13 +16,14 @@ type Repository interface {
 	Get(ctx context.Context, userID, id int) (*Manager, error)
 	Update(ctx context.Context, userID, id int, req *UpdateManagerRequest) (*Manager, error)
 	GetSalaryReport(ctx context.Context, userID int, managerID *int) ([]*ManagerSalaryReport, error)
-	GetPaymentSummary(ctx context.Context, userID int) ([]*PaymentSummary, error)
+	GetPaymentSummary(ctx context.Context, userID int, managerID *int) ([]*PaymentSummary, error)
 	GetNotifications(ctx context.Context, userID int, managerID *int) ([]*Notification, error)
 	MarkNotificationRead(ctx context.Context, userID, id int) error
+	ResolveByLoginUser(ctx context.Context, userID, loginUserID int) (*Manager, error)
 }
 
-func (r *repository) GetPaymentSummary(ctx context.Context, userID int) ([]*PaymentSummary, error) {
-	rows, err := r.db.Query(ctx, `
+func (r *repository) GetPaymentSummary(ctx context.Context, userID int, managerID *int) ([]*PaymentSummary, error) {
+	query := `
 		SELECT m.id, m.name, COUNT(c.id),
 		       COALESCE(SUM(COALESCE(c.contract_amount,0)),0),
 		       COALESCE(SUM(COALESCE(c.initial_deposit,0)),0),
@@ -32,8 +33,14 @@ func (r *repository) GetPaymentSummary(ctx context.Context, userID int) ([]*Paym
 		FROM managers m
 		LEFT JOIN clients c ON c.responsible_manager_id=m.id AND c.user_id=m.user_id
 		LEFT JOIN LATERAL (SELECT SUM(amount) AS total FROM client_payments WHERE client_id=c.id AND user_id=m.user_id) cp ON TRUE
-		WHERE m.user_id=$1
-		GROUP BY m.id, m.name ORDER BY m.name`, userID)
+		WHERE m.user_id=$1`
+	args := []interface{}{userID}
+	if managerID != nil {
+		query += " AND m.id=$2"
+		args = append(args, *managerID)
+	}
+	query += " GROUP BY m.id, m.name ORDER BY m.name"
+	rows, err := r.db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("get manager payment summary: %w", err)
 	}
@@ -95,6 +102,17 @@ const columns = `id, user_id, name, email, phone, fixed_salary, commission_perce
 func scan(row pgx.Row) (*Manager, error) {
 	m := &Manager{}
 	err := row.Scan(&m.ID, &m.UserID, &m.Name, &m.Email, &m.Phone, &m.FixedSalary, &m.CommissionPercentDefault, &m.IsActive, &m.CreatedAt, &m.UpdatedAt)
+	return m, err
+}
+
+func (r *repository) ResolveByLoginUser(ctx context.Context, userID, loginUserID int) (*Manager, error) {
+	m, err := scan(r.db.QueryRow(ctx, `SELECT `+columns+` FROM managers m
+		WHERE m.user_id=$1 AND (m.login_user_id=$2 OR EXISTS (
+			SELECT 1 FROM users u WHERE u.id=$2 AND u.email IS NOT NULL AND m.email IS NOT NULL AND lower(u.email)=lower(m.email)
+		))`, userID, loginUserID))
+	if err == pgx.ErrNoRows {
+		return nil, fmt.Errorf("manager account is not linked to a manager profile")
+	}
 	return m, err
 }
 

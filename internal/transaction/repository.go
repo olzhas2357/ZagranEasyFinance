@@ -31,6 +31,16 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Transaction, int, er
 	args := []interface{}{f.UserID}
 	conditions := []string{"t.user_id = $1"}
 	argIdx := 2
+	if f.ManagerLoginUserID > 0 {
+		conditions = append(conditions, fmt.Sprintf(`t.client_id IS NOT NULL AND EXISTS (
+			SELECT 1 FROM clients mc JOIN managers mm ON mm.id=mc.responsible_manager_id
+			WHERE mc.id=t.client_id AND mc.user_id=t.user_id
+			  AND (mm.login_user_id=$%d OR EXISTS (
+				SELECT 1 FROM users mu WHERE mu.id=$%d AND mu.email IS NOT NULL AND mm.email IS NOT NULL AND lower(mu.email)=lower(mm.email)
+			  )))`, argIdx, argIdx))
+		args = append(args, f.ManagerLoginUserID)
+		argIdx++
+	}
 
 	if f.Type != "" {
 		conditions = append(conditions, fmt.Sprintf("t.type = $%d", argIdx))
@@ -109,6 +119,25 @@ func (r *Repository) GetByID(ctx context.Context, id, userID int) (*Transaction,
 		&t.ID, &t.UserID, &t.Amount, &t.Type,
 		&t.Category, &t.Description, &t.ClientID, &t.ClientName, &t.Date, &t.Source, &t.CreatedAt,
 	)
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+func (r *Repository) GetByIDForManager(ctx context.Context, id, userID, managerLoginUserID int) (*Transaction, error) {
+	query := `
+	SELECT t.id, t.user_id, t.amount, t.type, t.category, t.description,
+	       t.client_id, c.name, t.date, t.source, t.created_at
+	FROM transactions t
+	JOIN clients c ON c.id=t.client_id AND c.user_id=t.user_id
+	JOIN managers m ON m.id=c.responsible_manager_id AND m.user_id=t.user_id
+	WHERE t.id=$1 AND t.user_id=$2
+	  AND (m.login_user_id=$3 OR EXISTS (
+		SELECT 1 FROM users u WHERE u.id=$3 AND u.email IS NOT NULL AND m.email IS NOT NULL AND lower(u.email)=lower(m.email)
+	  ))`
+	var t Transaction
+	err := r.db.QueryRow(ctx, query, id, userID, managerLoginUserID).Scan(&t.ID, &t.UserID, &t.Amount, &t.Type, &t.Category, &t.Description, &t.ClientID, &t.ClientName, &t.Date, &t.Source, &t.CreatedAt)
 	if err != nil {
 		return nil, err
 	}

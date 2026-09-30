@@ -12,19 +12,23 @@ type Service interface {
 	Update(ctx context.Context, userID, id int, req *UpdateManagerRequest) (*Manager, error)
 	Deactivate(ctx context.Context, userID, id int) (*Manager, error)
 	GetSalaryReport(ctx context.Context, userID int, managerID *int) ([]*ManagerSalaryReport, error)
-	GetPaymentSummary(ctx context.Context, userID int) ([]*PaymentSummary, error)
+	GetPaymentSummary(ctx context.Context, userID int, managerID *int) ([]*PaymentSummary, error)
 	GetNotifications(ctx context.Context, userID int, managerID *int) ([]*Notification, error)
 	MarkNotificationRead(ctx context.Context, userID, id int) error
+	ResolveByLoginUser(ctx context.Context, userID, loginUserID int) (*Manager, error)
 }
 
-func (s *service) GetPaymentSummary(ctx context.Context, userID int) ([]*PaymentSummary, error) {
-	return s.repo.GetPaymentSummary(ctx, userID)
+func (s *service) GetPaymentSummary(ctx context.Context, userID int, managerID *int) ([]*PaymentSummary, error) {
+	return s.repo.GetPaymentSummary(ctx, userID, managerID)
 }
 func (s *service) GetNotifications(ctx context.Context, userID int, managerID *int) ([]*Notification, error) {
 	return s.repo.GetNotifications(ctx, userID, managerID)
 }
 func (s *service) MarkNotificationRead(ctx context.Context, userID, id int) error {
 	return s.repo.MarkNotificationRead(ctx, userID, id)
+}
+func (s *service) ResolveByLoginUser(ctx context.Context, userID, loginUserID int) (*Manager, error) {
+	return s.repo.ResolveByLoginUser(ctx, userID, loginUserID)
 }
 
 type service struct{ repo Repository }

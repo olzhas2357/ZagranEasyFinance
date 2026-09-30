@@ -45,11 +45,12 @@ type UpdateRequest struct {
 }
 
 type Filter struct {
-	UserID   int
-	Type     string
-	Category string
-	DateFrom string
-	DateTo   string
-	Page     int
-	PageSize int
+	UserID             int
+	ManagerLoginUserID int
+	Type               string
+	Category           string
+	DateFrom           string
+	DateTo             string
+	Page               int
+	PageSize           int
 }

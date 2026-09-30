@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { managersApi, type Manager, type ManagerNotification, type ManagerPaymentSummary, type ManagerSalaryReport } from '../api/managersApi';
+import { useAuth } from '../context/AuthContext';
 
 export function ManagersPage() {
+  const { user } = useAuth();
+  const isManager = user?.role === 'manager';
   const [managers, setManagers] = useState<Manager[]>([]);
   const [salaryReport, setSalaryReport] = useState<ManagerSalaryReport[]>([]);
   const [paymentSummary, setPaymentSummary] = useState<ManagerPaymentSummary[]>([]);
@@ -65,14 +68,14 @@ export function ManagersPage() {
           <h1 className="text-2xl font-bold">Менеджеры</h1>
           <p className="text-sm text-slate-400 mt-1">Ответственные за клиентов и комиссии</p>
         </div>
-        <button onClick={() => setShowForm((value) => !value)} className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-500">
+        {!isManager && <button onClick={() => setShowForm((value) => !value)} className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-500">
           <Plus size={16} /> Добавить менеджера
-        </button>
+        </button>}
       </div>
 
       {error && <div className="p-4 bg-rose-500/10 border border-rose-500/20 text-rose-300 rounded-lg">{error}</div>}
 
-      {showForm && <form onSubmit={createManager} className="card grid grid-cols-1 md:grid-cols-5 gap-4">
+      {!isManager && showForm && <form onSubmit={createManager} className="card grid grid-cols-1 md:grid-cols-5 gap-4">
         <input required value={name} onChange={(event) => setName(event.target.value)} placeholder="Имя менеджера" className="px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm" />
         <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Email" className="px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm" />
         <input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Телефон" className="px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm" />

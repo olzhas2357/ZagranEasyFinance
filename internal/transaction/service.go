@@ -71,6 +71,10 @@ func (s *Service) GetByID(ctx context.Context, id, userID int) (*Transaction, er
 	return s.repo.GetByID(ctx, id, userID)
 }
 
+func (s *Service) GetByIDForManager(ctx context.Context, id, userID, managerLoginUserID int) (*Transaction, error) {
+	return s.repo.GetByIDForManager(ctx, id, userID, managerLoginUserID)
+}
+
 func (s *Service) Update(ctx context.Context, id, userID int, req UpdateRequest) (*Transaction, error) {
 	t, err := s.repo.GetByID(ctx, id, userID)
 	if err != nil {

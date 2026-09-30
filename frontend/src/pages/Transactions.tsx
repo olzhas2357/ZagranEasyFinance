@@ -5,6 +5,7 @@ import CategoryBadge from '../components/CategoryBadge'
 import { Plus, Trash2, Pencil, Loader2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { format } from 'date-fns'
 import { clientsApi } from '../api/clientsApi'
+import { useAuth } from '../context/AuthContext'
 
 function fmt(n: number) {
   return new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT' }).format(n)
@@ -31,6 +32,8 @@ const emptyForm: TxFormData = {
 }
 
 export default function Transactions() {
+  const { user } = useAuth()
+  const isManager = user?.role === 'manager'
   const qc = useQueryClient()
   const [page, setPage] = useState(1)
   const [filter, setFilter] = useState({ type: '', category: '', date_from: '', date_to: '' })
@@ -41,6 +44,7 @@ export default function Transactions() {
 		queryKey: ['clients', 'transaction-payment'],
 		queryFn: () => clientsApi.getClients(),
 		staleTime: 30_000,
+		enabled: !isManager,
 	})
 
   const refreshDashboard = () => {
@@ -118,14 +122,14 @@ export default function Transactions() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Операции</h1>
-          <p className="text-slate-400 text-sm mt-1">Всего записей: {total}</p>
+          <p className="text-slate-400 text-sm mt-1">{isManager ? 'Оплаты закреплённых за вами клиентов' : `Всего записей: ${total}`}</p>
         </div>
-        <button
+        {!isManager && <button
           onClick={openCreate}
           className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg text-sm font-medium transition-colors"
         >
           <Plus size={16} /> Добавить операцию
-        </button>
+        </button>}
       </div>
 
       {/* Filters */}
@@ -193,7 +197,7 @@ export default function Transactions() {
                 <th className="px-6 py-3 text-left">Тип</th>
                 <th className="px-6 py-3 text-right">Сумма</th>
                 <th className="px-6 py-3 text-left">Источник</th>
-                <th className="px-6 py-3 text-right">Действия</th>
+                {!isManager && <th className="px-6 py-3 text-right">Действия</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/50">
@@ -203,9 +207,9 @@ export default function Transactions() {
                     {format(new Date(tx.date), 'dd.MM.yyyy')}
                   </td>
                   <td className="px-6 py-3.5 text-slate-200 max-w-xs truncate">{tx.description}</td>
-                  <td className="px-6 py-3.5">
+                  {!isManager && <td className="px-6 py-3.5">
                     <CategoryBadge category={tx.category} />
-                  </td>
+                  </td>}
 				  <td className="px-6 py-3.5 text-slate-300">{tx.client_name || '—'}</td>
                   <td className="px-6 py-3.5">
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
