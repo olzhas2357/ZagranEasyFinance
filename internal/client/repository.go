@@ -81,7 +81,7 @@ func (r *repository) CreateClient(ctx context.Context, userID int, req *CreateCl
 	if err != nil {
 		return nil, fmt.Errorf("failed to create client: %w", err)
 	}
-	if err := r.ensureCompletionIncome(ctx, tx, client); err != nil {
+	if err := r.syncInitialDepositIncome(ctx, tx, client); err != nil {
 		return nil, err
 	}
 	if err := r.syncInitialDepositNotification(ctx, tx, client); err != nil {
@@ -276,7 +276,7 @@ func (r *repository) UpdateClient(ctx context.Context, id int, userID int, req *
 	if err != nil {
 		return nil, fmt.Errorf("failed to update client: %w", err)
 	}
-	if err := r.ensureCompletionIncome(ctx, tx, client); err != nil {
+	if err := r.syncInitialDepositIncome(ctx, tx, client); err != nil {
 		return nil, err
 	}
 	if err := r.syncInitialDepositNotification(ctx, tx, client); err != nil {
@@ -385,7 +385,7 @@ func (r *repository) UpdateClientStage(ctx context.Context, userID int, id int, 
 	if err != nil {
 		return nil, fmt.Errorf("failed to record stage history: %w", err)
 	}
-	if err := r.ensureCompletionIncome(ctx, tx, &client); err != nil {
+	if err := r.syncInitialDepositIncome(ctx, tx, &client); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -394,21 +394,16 @@ func (r *repository) UpdateClientStage(ctx context.Context, userID int, id int, 
 	return &client, nil
 }
 
-func (r *repository) ensureCompletionIncome(ctx context.Context, tx pgx.Tx, client *Client) error {
-	isCompletedSale := client.Funnel == FunnelSales && (client.StageID == 5 || client.Status == StatusCompleted)
-	if !isCompletedSale {
-		return nil
-	}
-
+func (r *repository) syncInitialDepositIncome(ctx context.Context, tx pgx.Tx, client *Client) error {
 	var transactionID int
 	err := tx.QueryRow(ctx, `SELECT transaction_id FROM client_completion_incomes WHERE client_id = $1`, client.ID).Scan(&transactionID)
 	if err != nil && err != pgx.ErrNoRows {
-		return fmt.Errorf("failed to read completed-deal income: %w", err)
+		return fmt.Errorf("failed to read initial-deposit income: %w", err)
 	}
 	if client.InitialDeposit <= 0 {
 		if err == nil {
 			if _, deleteErr := tx.Exec(ctx, `DELETE FROM transactions WHERE id = $1 AND user_id = $2`, transactionID, client.UserID); deleteErr != nil {
-				return fmt.Errorf("failed to remove completed-deal income: %w", deleteErr)
+				return fmt.Errorf("failed to remove initial-deposit income: %w", deleteErr)
 			}
 		}
 		return nil
@@ -418,28 +413,28 @@ func (r *repository) ensureCompletionIncome(ctx context.Context, tx pgx.Tx, clie
 	if client.InitialDepositDate != nil {
 		paymentDate = *client.InitialDepositDate
 	}
-	description := fmt.Sprintf("Получено от клиента %s", client.Name)
+	description := fmt.Sprintf("Первоначальная оплата от клиента %s", client.Name)
 	if err == nil {
 		_, err = tx.Exec(ctx, `
 			UPDATE transactions
-			SET amount = $1, type = 'income', category = 'Получено от клиентов', description = $2, date = $3, client_id = $4
+			SET amount = $1, type = 'income', category = 'Первоначальная оплата клиента', description = $2, date = $3, client_id = $4
 			WHERE id = $5 AND user_id = $6`,
 			client.InitialDeposit, description, paymentDate, client.ID, transactionID, client.UserID)
 		if err != nil {
-			return fmt.Errorf("failed to update completed-deal income: %w", err)
+			return fmt.Errorf("failed to update initial-deposit income: %w", err)
 		}
 		return nil
 	}
 
 	err = tx.QueryRow(ctx, `
 		INSERT INTO transactions (user_id, amount, type, category, description, date, source, client_id)
-		VALUES ($1, $2, 'income', 'Получено от клиентов', $3, $4, 'manual', $5)
+		VALUES ($1, $2, 'income', 'Первоначальная оплата клиента', $3, $4, 'manual', $5)
 		RETURNING id`, client.UserID, client.InitialDeposit, description, paymentDate, client.ID).Scan(&transactionID)
 	if err != nil {
-		return fmt.Errorf("failed to create completed-deal income: %w", err)
+		return fmt.Errorf("failed to create initial-deposit income: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO client_completion_incomes (client_id, transaction_id) VALUES ($1, $2)`, client.ID, transactionID); err != nil {
-		return fmt.Errorf("failed to link completed-deal income: %w", err)
+		return fmt.Errorf("failed to link initial-deposit income: %w", err)
 	}
 	return nil
 }

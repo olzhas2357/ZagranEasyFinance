@@ -29,6 +29,30 @@ CREATE TABLE IF NOT EXISTS client_completion_incomes (
     transaction_id INT NOT NULL UNIQUE REFERENCES transactions(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+UPDATE transactions t
+SET amount=c.initial_deposit,
+    type='income',
+    category='Первоначальная оплата клиента',
+    description='Первоначальная оплата от клиента ' || c.name,
+    date=COALESCE(c.initial_deposit_date,c.created_at::date),
+    client_id=c.id
+FROM client_completion_incomes ci JOIN clients c ON c.id=ci.client_id
+WHERE t.id=ci.transaction_id AND c.initial_deposit > 0;
+
+WITH created AS (
+  INSERT INTO transactions (user_id,amount,type,category,description,date,source,client_id)
+  SELECT c.user_id,c.initial_deposit,'income','Первоначальная оплата клиента',
+         'Первоначальная оплата от клиента ' || c.name,
+         COALESCE(c.initial_deposit_date,c.created_at::date),'manual',c.id
+  FROM clients c
+  WHERE c.initial_deposit > 0
+    AND NOT EXISTS (SELECT 1 FROM client_completion_incomes ci WHERE ci.client_id=c.id)
+  RETURNING id,client_id
+)
+INSERT INTO client_completion_incomes (client_id,transaction_id)
+SELECT client_id,id FROM created
+ON CONFLICT (client_id) DO NOTHING;
 `
 	if _, err := pool.Exec(ctx, schema); err != nil {
 		return fmt.Errorf("ensure client receipt schema: %w", err)
