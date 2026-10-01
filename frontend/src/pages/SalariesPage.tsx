@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { SalaryStatus, type Salary } from '../types/salary';
 import type { Employee } from '../types/employee';
-import { salariesApi } from '../api/salariesApi';
+import { getSalaryError, salariesApi } from '../api/salariesApi';
 import { employeesApi } from '../api/employeesApi';
 import { SalaryForm } from '../components/SalaryForm';
 
@@ -34,7 +34,7 @@ export function SalariesPage() {
       const data = await salariesApi.getSalaries(monthFilter, statusFilter);
       setSalaries(Array.isArray(data) ? data : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load salaries');
+      setError(getSalaryError(err, 'Не удалось загрузить зарплаты'));
     } finally {
       setLoading(false);
     }
@@ -78,7 +78,7 @@ export function SalariesPage() {
       setDeleteConfirm(null);
       loadSalaries();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to delete salary');
+      setError(getSalaryError(err, 'Не удалось удалить зарплату'));
     }
   };
 
@@ -87,7 +87,7 @@ export function SalariesPage() {
       await salariesApi.approveSalary(id);
       loadSalaries();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to approve salary');
+      setError(getSalaryError(err, 'Не удалось одобрить зарплату'));
     }
   };
 
@@ -96,7 +96,7 @@ export function SalariesPage() {
       await salariesApi.markAsPaid(id);
       loadSalaries();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to mark salary as paid');
+      setError(getSalaryError(err, 'Не удалось отметить зарплату оплаченной'));
     }
   };
 
@@ -107,7 +107,7 @@ export function SalariesPage() {
       await salariesApi.calculateMonthlySalaries(`${monthFilter}-01`);
       loadSalaries();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to calculate salaries');
+      setError(getSalaryError(err, 'Не удалось рассчитать зарплаты'));
     } finally {
       setCalculating(false);
     }
@@ -256,19 +256,21 @@ export function SalariesPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-sm space-x-2 whitespace-nowrap">
-                      <button
-                        onClick={() => handleEdit(s)}
-                        className="px-3 py-1 bg-blue-500/15 text-blue-300 rounded hover:bg-blue-500/25 font-medium"
-                      >
-                        Редакт.
-                      </button>
                       {s.status === SalaryStatus.DRAFT && (
-                        <button
-                          onClick={() => handleApprove(s.id)}
-                          className="px-3 py-1 bg-amber-500/15 text-amber-300 rounded hover:bg-amber-500/25 font-medium"
-                        >
-                          Одобрить
-                        </button>
+                        <>
+                          <button
+                            onClick={() => handleEdit(s)}
+                            className="px-3 py-1 bg-blue-500/15 text-blue-300 rounded hover:bg-blue-500/25 font-medium"
+                          >
+                            Удержания
+                          </button>
+                          <button
+                            onClick={() => handleApprove(s.id)}
+                            className="px-3 py-1 bg-amber-500/15 text-amber-300 rounded hover:bg-amber-500/25 font-medium"
+                          >
+                            Одобрить
+                          </button>
+                        </>
                       )}
                       {s.status === SalaryStatus.APPROVED && (
                         <button
@@ -278,12 +280,14 @@ export function SalariesPage() {
                           Оплатить
                         </button>
                       )}
-                      <button
-                        onClick={() => setDeleteConfirm(s.id)}
-                        className="px-3 py-1 bg-rose-500/15 text-rose-300 rounded hover:bg-rose-500/25 font-medium"
-                      >
-                        Удалить
-                      </button>
+                      {s.status === SalaryStatus.DRAFT && (
+                        <button
+                          onClick={() => setDeleteConfirm(s.id)}
+                          className="px-3 py-1 bg-rose-500/15 text-rose-300 rounded hover:bg-rose-500/25 font-medium"
+                        >
+                          Удалить
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

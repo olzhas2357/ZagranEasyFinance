@@ -10,7 +10,36 @@ import type {
   MonthlySalaryReport,
 } from '../types/salary';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+const configuredApiUrl = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
+const API_BASE_URL = !configuredApiUrl
+  ? '/api'
+  : configuredApiUrl.endsWith('/api')
+    ? configuredApiUrl
+    : `${configuredApiUrl}/api`;
+
+export function getSalaryError(error: unknown, fallback: string): string {
+  if (!axios.isAxiosError(error)) return error instanceof Error ? error.message : fallback;
+  if (!error.response) return 'Нет соединения с сервером. Проверьте доступность backend.';
+
+  const details = typeof error.response.data === 'string' ? error.response.data.trim() : '';
+  const timesheetMatch = details.match(/approve timesheet for (.+?) before salary calculation/i);
+  if (timesheetMatch) {
+    return `Сначала утвердите табель сотрудника «${timesheetMatch[1]}» за выбранный месяц.`;
+  }
+  if (/approve employee timesheet before salary calculation|timesheet is not approved/i.test(details)) {
+    return 'Сначала заполните и утвердите табель сотрудника за выбранный месяц.';
+  }
+  if (/only draft salary can be changed/i.test(details)) {
+    return 'Изменять удержания можно только у зарплаты в статусе «Черновик».';
+  }
+  if (/only draft salary can be deleted/i.test(details)) {
+    return 'Удалять можно только зарплату в статусе «Черновик».';
+  }
+  if (/salary must be approved before payment/i.test(details)) {
+    return 'Перед оплатой зарплату необходимо одобрить.';
+  }
+  return details || `${fallback} (ошибка ${error.response.status}).`;
+}
 
 type ServerSalary = {
   id: number;

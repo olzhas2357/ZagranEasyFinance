@@ -3,7 +3,7 @@
 import { useState, useEffect, type ChangeEvent, type FormEvent } from 'react';
 import { SalaryStatus, type Salary, type CreateSalaryRequest, type UpdateSalaryRequest } from '../types/salary';
 import type { Employee } from '../types/employee';
-import { salariesApi } from '../api/salariesApi';
+import { getSalaryError, salariesApi } from '../api/salariesApi';
 import { employeesApi } from '../api/employeesApi';
 
 interface SalaryFormProps {
@@ -91,7 +91,7 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
       }
       onSuccess?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
+      setError(getSalaryError(err, 'Не удалось сохранить зарплату'));
     } finally {
       setLoading(false);
     }
