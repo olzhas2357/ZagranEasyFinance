@@ -3,6 +3,7 @@ package salary
 import (
 	"context"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/Dominic-Talgatto/go-project/internal/employee"
@@ -36,6 +37,18 @@ func NewService(repo Repository, employeeRepo employee.Repository) Service {
 func normalizeMonth(month time.Time) time.Time {
 	return time.Date(month.Year(), month.Month(), 1, 0, 0, 0, 0, time.UTC)
 }
+func proratedSalary(fixed, planned, worked float64) (base, missing, overtime float64) {
+	if worked < planned {
+		missing = planned - worked
+	} else {
+		overtime = worked - planned
+	}
+	if planned <= 0 {
+		return 0, missing, overtime
+	}
+	base = math.Round(fixed*math.Min(worked, planned)/planned*100) / 100
+	return
+}
 
 // CreateSalary creates a new salary record, auto-calculating bonus and total
 func (s *service) CreateSalary(ctx context.Context, userID int, req *CreateSalaryRequest) (*SalaryResponse, error) {
@@ -48,6 +61,11 @@ func (s *service) CreateSalary(ctx context.Context, userID int, req *CreateSalar
 		return nil, fmt.Errorf("employee not found")
 	}
 	month := normalizeMonth(req.Month.Time())
+	planned, worked, err := s.repo.GetApprovedHours(ctx, userID, emp.ID, month)
+	if err != nil {
+		return nil, fmt.Errorf("approve employee timesheet before salary calculation: %w", err)
+	}
+	base, missing, overtime := proratedSalary(emp.DefaultSalary, planned, worked)
 	clientPayments, bonus := 0.0, 0.0
 	if emp.Role == employee.RoleManager {
 		clientPayments, bonus, err = s.repo.GetManagerCompensation(ctx, userID, emp.ID, month)
@@ -55,17 +73,18 @@ func (s *service) CreateSalary(ctx context.Context, userID int, req *CreateSalar
 			return nil, err
 		}
 	}
-	total := CalculateTotal(emp.DefaultSalary, bonus, req.Deductions)
+	total := CalculateTotal(base, bonus, req.Deductions)
 
 	record := &Salary{
 		EmployeeID:     req.EmployeeID,
 		Month:          month,
-		BaseSalary:     emp.DefaultSalary,
+		BaseSalary:     base,
 		ClientPayments: clientPayments,
 		Bonus:          bonus,
 		Deductions:     req.Deductions,
 		TotalSalary:    total,
 		Status:         StatusDraft,
+		PlannedHours:   planned, WorkedHours: worked, MissingHours: missing, OvertimeHours: overtime,
 	}
 
 	created, err := s.repo.CreateSalary(ctx, userID, record)
@@ -146,6 +165,7 @@ func (s *service) UpdateSalary(ctx context.Context, userID int, id int, req *Upd
 		Deductions:     deductions,
 		TotalSalary:    total,
 		Status:         existing.Status,
+		PlannedHours:   existing.PlannedHours, WorkedHours: existing.WorkedHours, MissingHours: existing.MissingHours, OvertimeHours: existing.OvertimeHours,
 	})
 	if err != nil {
 		return nil, err
@@ -189,6 +209,11 @@ func (s *service) CalculateMonthlySalaries(ctx context.Context, userID int, req 
 		if err != nil {
 			return nil, fmt.Errorf("employee %d not found", entry.EmployeeID)
 		}
+		planned, worked, err := s.repo.GetApprovedHours(ctx, userID, emp.ID, month)
+		if err != nil {
+			return nil, fmt.Errorf("approve timesheet for %s before salary calculation: %w", emp.Name, err)
+		}
+		base, missing, overtime := proratedSalary(emp.DefaultSalary, planned, worked)
 
 		clientPayments, bonus := 0.0, 0.0
 		if emp.Role == employee.RoleManager {
@@ -197,17 +222,18 @@ func (s *service) CalculateMonthlySalaries(ctx context.Context, userID int, req 
 				return nil, err
 			}
 		}
-		total := CalculateTotal(emp.DefaultSalary, bonus, entry.Deductions)
+		total := CalculateTotal(base, bonus, entry.Deductions)
 
 		record := &Salary{
 			EmployeeID:     emp.ID,
 			Month:          month,
-			BaseSalary:     emp.DefaultSalary,
+			BaseSalary:     base,
 			ClientPayments: clientPayments,
 			Bonus:          bonus,
 			Deductions:     entry.Deductions,
 			TotalSalary:    total,
 			Status:         StatusDraft,
+			PlannedHours:   planned, WorkedHours: worked, MissingHours: missing, OvertimeHours: overtime,
 		}
 
 		saved, err := s.repo.UpsertSalary(ctx, userID, record)

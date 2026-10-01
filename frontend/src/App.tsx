@@ -9,6 +9,7 @@ import ClientsPage from './pages/Clients/ClientsPage'
 import { EmployeesPage } from './pages/EmployeesPage'
 import { ManagersPage } from './pages/ManagersPage'
 import { SalariesPage } from './pages/SalariesPage'
+import { TimesheetsPage } from './pages/TimesheetsPage'
 import { PlansPage } from './pages/Plan/PlansPage'
 import { DocumentsPage } from './pages/Plan/DocumentPage'
 import { MonthClosurePage } from './pages/Plan/MonthClosurePage'
@@ -50,9 +51,10 @@ function AppRoutes() {
 		<Route path="/employees" element={<ProtectedRoute resource="employees"><EmployeesPage /></ProtectedRoute>} />
 		<Route path="/managers" element={<ProtectedRoute resource="managers"><ManagersPage /></ProtectedRoute>} />
 		<Route path="/salaries" element={<ProtectedRoute resource="salaries"><SalariesPage /></ProtectedRoute>} />
+		<Route path="/timesheets" element={<ProtectedRoute resource="timesheets"><TimesheetsPage /></ProtectedRoute>} />
 		<Route path="/plans" element={<ProtectedRoute resource="plans"><PlansPage /></ProtectedRoute>} />
-		<Route path="/documents" element={<ProtectedRoute resource="documents"><DocumentsPage /></ProtectedRoute>} />
-		<Route path="/month-closure" element={<ProtectedRoute resource="month_closures"><MonthClosurePage /></ProtectedRoute>} />
+		<Route path="/documents" element={<ProtectedRoute resource="documents"><DocumentsPage /></ProtectedRoute>} /> 
+		<Route path="/month-closure" element={<ProtectedRoute resource="month_closures"><MonthClosurePage /></ProtectedRoute>} /> 
 		<Route path="/users" element={<ProtectedRoute teamAdmin><UsersPage /></ProtectedRoute>} />
 		<Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

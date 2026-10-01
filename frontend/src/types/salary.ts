@@ -15,6 +15,10 @@ export interface Salary {
   bonus: number;
   deductions: number;
   totalSalary: number;
+  pensionRate:number; pensionContribution:number;
+  socialRate:number; socialContribution:number;
+  netSalary:number; employerCost:number;
+  plannedHours:number;workedHours:number;missingHours:number;overtimeHours:number;
   status: SalaryStatus;
   createdAt: string | Date;
   updatedAt: string | Date;
@@ -45,6 +49,10 @@ export interface SalaryResponse {
   bonus: number;
   deductions: number;
   totalSalary: number;
+  pensionRate:number; pensionContribution:number;
+  socialRate:number; socialContribution:number;
+  netSalary:number; employerCost:number;
+  plannedHours:number;workedHours:number;missingHours:number;overtimeHours:number;
   status: SalaryStatus;
   createdAt: string | Date;
   updatedAt: string | Date;

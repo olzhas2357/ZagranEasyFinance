@@ -45,18 +45,28 @@ const BonusRate = 0.10
 
 // Salary represents a monthly salary record for an employee
 type Salary struct {
-	ID             int          `db:"id" json:"id"`
-	UserID         int          `db:"user_id" json:"user_id"`
-	EmployeeID     int          `db:"employee_id" json:"employee_id"`
-	Month          time.Time    `db:"month" json:"month"`
-	BaseSalary     float64      `db:"base_salary" json:"base_salary"`
-	ClientPayments float64      `db:"client_payments" json:"client_payments"`
-	Bonus          float64      `db:"bonus" json:"bonus"`
-	Deductions     float64      `db:"deductions" json:"deductions"`
-	TotalSalary    float64      `db:"total_salary" json:"total_salary"`
-	Status         SalaryStatus `db:"status" json:"status"`
-	CreatedAt      time.Time    `db:"created_at" json:"created_at"`
-	UpdatedAt      time.Time    `db:"updated_at" json:"updated_at"`
+	ID                  int          `db:"id" json:"id"`
+	UserID              int          `db:"user_id" json:"user_id"`
+	EmployeeID          int          `db:"employee_id" json:"employee_id"`
+	Month               time.Time    `db:"month" json:"month"`
+	BaseSalary          float64      `db:"base_salary" json:"base_salary"`
+	ClientPayments      float64      `db:"client_payments" json:"client_payments"`
+	Bonus               float64      `db:"bonus" json:"bonus"`
+	Deductions          float64      `db:"deductions" json:"deductions"`
+	TotalSalary         float64      `db:"total_salary" json:"total_salary"`
+	PensionRate         float64      `db:"pension_rate" json:"pension_rate"`
+	PensionContribution float64      `db:"pension_contribution" json:"pension_contribution"`
+	SocialRate          float64      `db:"social_rate" json:"social_rate"`
+	SocialContribution  float64      `db:"social_contribution" json:"social_contribution"`
+	NetSalary           float64      `db:"net_salary" json:"net_salary"`
+	EmployerCost        float64      `db:"employer_cost" json:"employer_cost"`
+	PlannedHours        float64      `db:"planned_hours" json:"planned_hours"`
+	WorkedHours         float64      `db:"worked_hours" json:"worked_hours"`
+	MissingHours        float64      `db:"missing_hours" json:"missing_hours"`
+	OvertimeHours       float64      `db:"overtime_hours" json:"overtime_hours"`
+	Status              SalaryStatus `db:"status" json:"status"`
+	CreatedAt           time.Time    `db:"created_at" json:"created_at"`
+	UpdatedAt           time.Time    `db:"updated_at" json:"updated_at"`
 }
 
 // CreateSalaryRequest is the request DTO for creating a salary record
@@ -92,17 +102,27 @@ type CalculateSalaryRequest struct {
 
 // SalaryResponse is the response DTO for a salary record
 type SalaryResponse struct {
-	ID             int          `json:"id"`
-	EmployeeID     int          `json:"employee_id"`
-	Month          time.Time    `json:"month"`
-	BaseSalary     float64      `json:"base_salary"`
-	ClientPayments float64      `json:"client_payments"`
-	Bonus          float64      `json:"bonus"`
-	Deductions     float64      `json:"deductions"`
-	TotalSalary    float64      `json:"total_salary"`
-	Status         SalaryStatus `json:"status"`
-	CreatedAt      time.Time    `json:"created_at"`
-	UpdatedAt      time.Time    `json:"updated_at"`
+	ID                  int          `json:"id"`
+	EmployeeID          int          `json:"employee_id"`
+	Month               time.Time    `json:"month"`
+	BaseSalary          float64      `json:"base_salary"`
+	ClientPayments      float64      `json:"client_payments"`
+	Bonus               float64      `json:"bonus"`
+	Deductions          float64      `json:"deductions"`
+	TotalSalary         float64      `json:"total_salary"`
+	PensionRate         float64      `json:"pension_rate"`
+	PensionContribution float64      `json:"pension_contribution"`
+	SocialRate          float64      `json:"social_rate"`
+	SocialContribution  float64      `json:"social_contribution"`
+	NetSalary           float64      `json:"net_salary"`
+	EmployerCost        float64      `json:"employer_cost"`
+	PlannedHours        float64      `json:"planned_hours"`
+	WorkedHours         float64      `json:"worked_hours"`
+	MissingHours        float64      `json:"missing_hours"`
+	OvertimeHours       float64      `json:"overtime_hours"`
+	Status              SalaryStatus `json:"status"`
+	CreatedAt           time.Time    `json:"created_at"`
+	UpdatedAt           time.Time    `json:"updated_at"`
 }
 
 // SalaryFilter is used for filtering salary records
@@ -146,8 +166,13 @@ func NewSalaryResponse(s *Salary) *SalaryResponse {
 		Bonus:          s.Bonus,
 		Deductions:     s.Deductions,
 		TotalSalary:    s.TotalSalary,
-		Status:         s.Status,
-		CreatedAt:      s.CreatedAt,
-		UpdatedAt:      s.UpdatedAt,
+		PensionRate:    s.PensionRate, PensionContribution: s.PensionContribution,
+		SocialRate: s.SocialRate, SocialContribution: s.SocialContribution,
+		NetSalary: s.NetSalary, EmployerCost: s.EmployerCost,
+		PlannedHours: s.PlannedHours, WorkedHours: s.WorkedHours,
+		MissingHours: s.MissingHours, OvertimeHours: s.OvertimeHours,
+		Status:    s.Status,
+		CreatedAt: s.CreatedAt,
+		UpdatedAt: s.UpdatedAt,
 	}
 }

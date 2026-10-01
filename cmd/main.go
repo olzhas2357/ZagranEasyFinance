@@ -21,6 +21,7 @@ import (
 	"github.com/Dominic-Talgatto/go-project/internal/payment"
 	"github.com/Dominic-Talgatto/go-project/internal/plan"
 	"github.com/Dominic-Talgatto/go-project/internal/salary"
+	"github.com/Dominic-Talgatto/go-project/internal/timesheet"
 	"github.com/Dominic-Talgatto/go-project/internal/transaction"
 	"github.com/Dominic-Talgatto/go-project/internal/user"
 	"github.com/go-chi/chi/v5"
@@ -96,6 +97,9 @@ func main() {
 	if err := appdb.EnsureManagerPlanSchema(context.Background(), db); err != nil {
 		log.Fatalf("could not initialize manager plan schema: %v", err)
 	}
+	if err := appdb.EnsureTimesheetSchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize timesheet schema: %v", err)
+	}
 
 	// Repositories
 	userRepo := user.NewRepository(db)
@@ -126,6 +130,7 @@ func main() {
 	managerRepo := manager.NewRepository(db)
 	managerService := manager.NewService(managerRepo)
 	managerHandler := manager.NewHandler(managerService)
+	timesheetHandler := timesheet.NewHandler(db)
 
 	employeeRepo := employee.NewRepository(db)
 	employeeService := employee.NewService(employeeRepo)
@@ -202,6 +207,11 @@ func main() {
 		r.Use(auth)
 		r.Use(middleware.RequireResource("employees"))
 		employeeHandler.RegisterRoutes(r)
+	})
+	r.Route("/api/timesheets", func(r chi.Router) {
+		r.Use(auth)
+		r.Use(middleware.RequireResource("timesheets"))
+		timesheetHandler.RegisterRoutes(r)
 	})
 
 	r.Route("/api/salaries", func(r chi.Router) {

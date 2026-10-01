@@ -220,10 +220,15 @@ export function SalariesPage() {
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Сотрудник</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Месяц</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">База</th>
+				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Часы план / факт</th>
 				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Оплаты клиентов</th>
 				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Комиссия</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Удержания</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Итого</th>
+				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">ОПВ</th>
+				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">К выплате</th>
+				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Соц. отчисления</th>
+				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Расход компании</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Статус</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Действия</th>
                 </tr>
@@ -236,10 +241,15 @@ export function SalariesPage() {
                       {new Date(s.month).toLocaleDateString('ru-RU', { year: 'numeric', month: 'long' })}
                     </td>
                     <td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.baseSalary)}</td>
+					<td className="px-6 py-4 text-sm text-slate-400">{s.plannedHours} / <span className="text-emerald-300">{s.workedHours}</span>{s.missingHours>0&&<div className="text-xs text-rose-300">−{s.missingHours} ч</div>}{s.overtimeHours>0&&<div className="text-xs text-amber-300">+{s.overtimeHours} ч</div>}</td>
 					<td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.clientPayments)}</td>
                     <td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.bonus)}</td>
                     <td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.deductions)}</td>
                     <td className="px-6 py-4 text-sm text-slate-100 font-semibold">{formatMoney(s.totalSalary)}</td>
+					<td className="px-6 py-4 text-sm text-amber-300">{formatMoney(s.pensionContribution)} ({s.pensionRate}%)</td>
+					<td className="px-6 py-4 text-sm text-emerald-300 font-semibold">{formatMoney(s.netSalary)}</td>
+					<td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.socialContribution)} ({s.socialRate}%)</td>
+					<td className="px-6 py-4 text-sm text-blue-300">{formatMoney(s.employerCost)}</td>
                     <td className="px-6 py-4 text-sm">
                       <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusBadgeColor(s.status)}`}>
                         {getStatusLabel(s.status)}

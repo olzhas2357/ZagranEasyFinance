@@ -23,6 +23,7 @@ const NAV = [
 	{ to: '/employees', icon: UserRound, label: 'Сотрудники', resource: 'employees' },
 	{ to: '/managers', icon: UserRoundCog, label: 'Менеджеры', resource: 'managers' },
 	{ to: '/salaries', icon: Wallet, label: 'Зарплаты', resource: 'salaries' },
+	{ to: '/timesheets', icon: CalendarRange, label: 'Рабочее время', resource: 'timesheets' },
 	{ to: '/plans', icon: CalendarRange, label: 'План и контроль', resource: 'plans' },
 	{ to: '/documents', icon: FileText, label: 'Документы', resource: 'documents' },
 	{ to: '/month-closure', icon: LockKeyhole, label: 'Закрытие месяца', resource: 'month_closures' },
