@@ -55,9 +55,8 @@ func (r *Repository) Summary(ctx context.Context, userID int) (Summary, error) {
 		SELECT COUNT(*),
 		       COUNT(*) FILTER (WHERE funnel = 'sales' AND (stage_id = 5 OR status = 'completed')),
 		       COALESCE(SUM(contract_amount) FILTER (WHERE funnel = 'sales' AND (stage_id = 5 OR status = 'completed')), 0),
-		       COALESCE(SUM(initial_deposit), 0) +
-		         (SELECT COALESCE(SUM(t.amount), 0) FROM transactions t
-		          WHERE t.user_id = $1 AND t.type = 'income' AND t.client_id IS NOT NULL)
+		       (SELECT COALESCE(SUM(t.amount), 0) FROM transactions t
+		        WHERE t.user_id = $1 AND t.type = 'income' AND t.client_id IS NOT NULL)
 		FROM clients WHERE user_id = $1`, userID).Scan(
 		&result.TotalClients, &result.CompletedSales, &result.SalesAmount, &result.ClientRevenue)
 	result.Profit = result.TotalIncome - result.TotalExpenses
@@ -71,17 +70,20 @@ func (r *Repository) SalesPerformance(ctx context.Context, userID int) ([]SalesP
 		       COUNT(c.id),
 		       COUNT(c.id) FILTER (WHERE c.funnel = 'sales' AND (c.stage_id = 5 OR c.status = 'completed')),
 		       COALESCE(SUM(c.contract_amount) FILTER (WHERE c.funnel = 'sales' AND (c.stage_id = 5 OR c.status = 'completed')), 0),
-		       COALESCE(SUM(c.initial_deposit), 0) +
-		         COALESCE((SELECT SUM(t.amount)
-		                   FROM transactions t JOIN clients paid_client ON paid_client.id = t.client_id
-		                   WHERE t.user_id = m.user_id AND t.type = 'income'
-		                     AND paid_client.responsible_manager_id = m.id), 0)
+		       COALESCE((SELECT SUM(t.amount)
+		                 FROM transactions t JOIN clients paid_client ON paid_client.id = t.client_id
+		                 WHERE t.user_id = m.user_id AND t.type = 'income'
+		                   AND paid_client.responsible_manager_id = m.id), 0)
 		FROM managers m
 		LEFT JOIN clients c ON c.responsible_manager_id = m.id AND c.user_id = m.user_id
 		WHERE m.user_id = $1
 		GROUP BY m.id, m.name
 		ORDER BY COUNT(c.id) FILTER (WHERE c.funnel = 'sales' AND (c.stage_id = 5 OR c.status = 'completed')) DESC,
-		         COALESCE(SUM(c.initial_deposit), 0) DESC, m.name`, userID)
+		         COALESCE((SELECT SUM(t.amount)
+		                   FROM transactions t JOIN clients paid_client ON paid_client.id = t.client_id
+		                   WHERE t.user_id = m.user_id AND t.type = 'income'
+		                     AND paid_client.responsible_manager_id = m.id), 0) DESC,
+		         m.name`, userID)
 	if err != nil {
 		return nil, err
 	}
