@@ -220,7 +220,8 @@ export function SalariesPage() {
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Сотрудник</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Месяц</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">База</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Бонус</th>
+				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Оплаты клиентов</th>
+				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Комиссия</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Удержания</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Итого</th>
                   <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Статус</th>
@@ -235,6 +236,7 @@ export function SalariesPage() {
                       {new Date(s.month).toLocaleDateString('ru-RU', { year: 'numeric', month: 'long' })}
                     </td>
                     <td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.baseSalary)}</td>
+					<td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.clientPayments)}</td>
                     <td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.bonus)}</td>
                     <td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.deductions)}</td>
                     <td className="px-6 py-4 text-sm text-slate-100 font-semibold">{formatMoney(s.totalSalary)}</td>

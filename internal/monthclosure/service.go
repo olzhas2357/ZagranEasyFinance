@@ -110,7 +110,7 @@ func (s *service) DeleteMonthClosure(ctx context.Context, userID int, id int) er
 	return s.repo.DeleteMonthClosure(ctx, id, userID)
 }
 
-// CloseMonth closes a month: computes final income/expense totals from that month's plans,
+// CloseMonth closes a month: computes final income/expense totals from transactions,
 // blocks further edits to those plans (enforced via plan.Service's ClosureChecker), and carries
 // each plan's realized actual_amount forward as the planned_amount of the same category/type
 // for the following month.
@@ -128,20 +128,22 @@ func (s *service) CloseMonth(ctx context.Context, userID int, id int, notes stri
 	if err != nil {
 		return nil, fmt.Errorf("invalid month on closure record: %w", err)
 	}
+	missingSalaries, unpaidSalaries, err := s.repo.GetPayrollReadiness(ctx, userID, month)
+	if err != nil {
+		return nil, fmt.Errorf("failed to verify payroll: %w", err)
+	}
+	if missingSalaries > 0 || unpaidSalaries > 0 {
+		return nil, fmt.Errorf("cannot close month: salaries missing for %d employees, unpaid salaries: %d", missingSalaries, unpaidSalaries)
+	}
 
 	plans, err := s.planRepo.GetPlansByMonth(ctx, userID, month)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load plans for month: %w", err)
 	}
 
-	var totalIncome, totalExpense float64
-	for _, p := range plans {
-		switch p.Type {
-		case plan.TypeIncome:
-			totalIncome += p.ActualAmount
-		case plan.TypeExpense:
-			totalExpense += p.ActualAmount
-		}
+	totalIncome, totalExpense, err := s.repo.GetTransactionTotals(ctx, userID, month)
+	if err != nil {
+		return nil, fmt.Errorf("failed to calculate transaction totals: %w", err)
 	}
 
 	mc, err := s.repo.CloseMonth(ctx, id, userID, notes, totalIncome, totalExpense)

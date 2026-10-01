@@ -10,6 +10,7 @@ import {
   type UpdateEmployeeRequest,
 } from '../types/employee';
 import { employeesApi } from '../api/employeesApi';
+import { useAuth } from '../context/AuthContext';
 
 interface EmployeeFormProps {
   employee?: Employee;
@@ -18,6 +19,8 @@ interface EmployeeFormProps {
 }
 
 export function EmployeeForm({ employee, onSuccess, onCancel }: EmployeeFormProps) {
+	const { user } = useAuth();
+	const canEditFixedSalary = user?.role === 'owner' || user?.role === 'admin' || user?.role === 'director';
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState<Partial<Employee>>(
@@ -60,7 +63,7 @@ export function EmployeeForm({ employee, onSuccess, onCancel }: EmployeeFormProp
           position: formData.position,
           role: formData.role as EmployeeRole,
           hireDate: formData.hireDate,
-          defaultSalary: formData.defaultSalary,
+          ...(canEditFixedSalary ? { defaultSalary: formData.defaultSalary } : {}),
           status: formData.status as EmployeeStatus,
         };
         await employeesApi.updateEmployee(employee.id, updateData);
@@ -71,7 +74,7 @@ export function EmployeeForm({ employee, onSuccess, onCancel }: EmployeeFormProp
           position: formData.position,
           role: formData.role as EmployeeRole,
           hireDate: formData.hireDate,
-          defaultSalary: formData.defaultSalary,
+          ...(canEditFixedSalary ? { defaultSalary: formData.defaultSalary } : {}),
           status: formData.status as EmployeeStatus,
         };
         await employeesApi.createEmployee(createData);
@@ -195,8 +198,11 @@ export function EmployeeForm({ employee, onSuccess, onCancel }: EmployeeFormProp
             value={formData.defaultSalary || 0}
             onChange={handleChange}
             step="0.01"
-            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+            min="0"
+            disabled={!canEditFixedSalary}
+            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none focus:border-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
           />
+		  {!canEditFixedSalary && <p className="mt-1 text-xs text-slate-500">Изменение доступно директору и администратору</p>}
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-2">

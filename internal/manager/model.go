@@ -68,3 +68,22 @@ type Notification struct {
 	ReadAt      *time.Time `json:"read_at,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`
 }
+
+type MonthlyPlan struct {
+	ManagerID      int     `json:"manager_id"`
+	Name           string  `json:"name"`
+	Month          string  `json:"month"`
+	PlannedRevenue float64 `json:"planned_revenue"`
+	ActualRevenue  float64 `json:"actual_revenue"`
+	PlannedClients int     `json:"planned_clients"`
+	ActualClients  int     `json:"actual_clients"`
+	PlannedSales   int     `json:"planned_sales"`
+	ActualSales    int     `json:"actual_sales"`
+}
+
+type UpdateMonthlyPlanRequest struct {
+	Month          string  `json:"month"`
+	PlannedRevenue float64 `json:"planned_revenue"`
+	PlannedClients int     `json:"planned_clients"`
+	PlannedSales   int     `json:"planned_sales"`
+}

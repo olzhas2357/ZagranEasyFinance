@@ -33,6 +33,16 @@ func Permissions(role string) map[string]string {
 	return result
 }
 
+// CanEditFixedSalary is intentionally stricter than general employee editing.
+// Operational roles may maintain employee profiles but cannot change payroll terms.
+func CanEditFixedSalary(role string) bool {
+	return role == "owner" || role == "admin" || role == "director"
+}
+
+func CanEditManagerCommission(role string) bool {
+	return role == "owner" || role == "admin" || role == "director"
+}
+
 func RequireResource(resource string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

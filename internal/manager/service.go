@@ -3,6 +3,7 @@ package manager
 import (
 	"context"
 	"fmt"
+	"time"
 )
 
 type Service interface {
@@ -16,6 +17,8 @@ type Service interface {
 	GetNotifications(ctx context.Context, userID int, managerID *int) ([]*Notification, error)
 	MarkNotificationRead(ctx context.Context, userID, id int) error
 	ResolveByLoginUser(ctx context.Context, userID, loginUserID int) (*Manager, error)
+	GetMonthlyPlans(ctx context.Context, userID int, managerID *int, month time.Time) ([]*MonthlyPlan, error)
+	UpdateMonthlyPlan(ctx context.Context, userID, managerID int, req *UpdateMonthlyPlanRequest) error
 }
 
 func (s *service) GetPaymentSummary(ctx context.Context, userID int, managerID *int) ([]*PaymentSummary, error) {
@@ -29,6 +32,15 @@ func (s *service) MarkNotificationRead(ctx context.Context, userID, id int) erro
 }
 func (s *service) ResolveByLoginUser(ctx context.Context, userID, loginUserID int) (*Manager, error) {
 	return s.repo.ResolveByLoginUser(ctx, userID, loginUserID)
+}
+func (s *service) GetMonthlyPlans(ctx context.Context, userID int, managerID *int, month time.Time) ([]*MonthlyPlan, error) {
+	return s.repo.GetMonthlyPlans(ctx, userID, managerID, month)
+}
+func (s *service) UpdateMonthlyPlan(ctx context.Context, userID, managerID int, req *UpdateMonthlyPlanRequest) error {
+	if req.PlannedRevenue < 0 || req.PlannedClients < 0 || req.PlannedSales < 0 {
+		return fmt.Errorf("plan values must not be negative")
+	}
+	return s.repo.UpsertMonthlyPlan(ctx, userID, managerID, req)
 }
 
 type service struct{ repo Repository }

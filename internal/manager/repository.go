@@ -20,6 +20,64 @@ type Repository interface {
 	GetNotifications(ctx context.Context, userID int, managerID *int) ([]*Notification, error)
 	MarkNotificationRead(ctx context.Context, userID, id int) error
 	ResolveByLoginUser(ctx context.Context, userID, loginUserID int) (*Manager, error)
+	GetMonthlyPlans(ctx context.Context, userID int, managerID *int, month time.Time) ([]*MonthlyPlan, error)
+	UpsertMonthlyPlan(ctx context.Context, userID, managerID int, req *UpdateMonthlyPlanRequest) error
+}
+
+func (r *repository) GetMonthlyPlans(ctx context.Context, userID int, managerID *int, month time.Time) ([]*MonthlyPlan, error) {
+	query := `SELECT m.id,m.name,to_char($2::date,'YYYY-MM'),
+		COALESCE(p.planned_revenue,0),
+		COALESCE((SELECT SUM(t.amount) FROM transactions t JOIN clients c ON c.id=t.client_id
+		  WHERE c.responsible_manager_id=m.id AND t.user_id=m.user_id AND t.type='income'
+		    AND t.date >= $2::date AND t.date < ($2::date+INTERVAL '1 month')),0),
+		COALESCE(p.planned_clients,0),
+		(SELECT COUNT(*) FROM clients c WHERE c.responsible_manager_id=m.id AND c.user_id=m.user_id
+		  AND c.created_at >= $2::date AND c.created_at < ($2::date+INTERVAL '1 month')),
+		COALESCE(p.planned_sales,0),
+		(SELECT COUNT(*) FROM clients c WHERE c.responsible_manager_id=m.id AND c.user_id=m.user_id
+		  AND c.completed_at >= $2::date AND c.completed_at < ($2::date+INTERVAL '1 month'))
+		FROM managers m LEFT JOIN manager_monthly_plans p
+		  ON p.manager_id=m.id AND p.user_id=m.user_id AND p.month=$2::date
+		WHERE m.user_id=$1 AND m.is_active=TRUE`
+	args := []interface{}{userID, month}
+	if managerID != nil {
+		query += " AND m.id=$3"
+		args = append(args, *managerID)
+	}
+	query += " ORDER BY m.name"
+	rows, err := r.db.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("get manager plans: %w", err)
+	}
+	defer rows.Close()
+	result := make([]*MonthlyPlan, 0)
+	for rows.Next() {
+		item := &MonthlyPlan{}
+		if err := rows.Scan(&item.ManagerID, &item.Name, &item.Month, &item.PlannedRevenue, &item.ActualRevenue, &item.PlannedClients, &item.ActualClients, &item.PlannedSales, &item.ActualSales); err != nil {
+			return nil, err
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
+}
+
+func (r *repository) UpsertMonthlyPlan(ctx context.Context, userID, managerID int, req *UpdateMonthlyPlanRequest) error {
+	month, err := time.Parse("2006-01", req.Month)
+	if err != nil {
+		return fmt.Errorf("month must be YYYY-MM")
+	}
+	result, err := r.db.Exec(ctx, `INSERT INTO manager_monthly_plans(user_id,manager_id,month,planned_revenue,planned_clients,planned_sales)
+		SELECT $1,m.id,$3,$4,$5,$6 FROM managers m WHERE m.id=$2 AND m.user_id=$1
+		ON CONFLICT(user_id,manager_id,month) DO UPDATE SET planned_revenue=EXCLUDED.planned_revenue,
+		planned_clients=EXCLUDED.planned_clients,planned_sales=EXCLUDED.planned_sales,updated_at=NOW()`,
+		userID, managerID, month, req.PlannedRevenue, req.PlannedClients, req.PlannedSales)
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected() == 0 {
+		return fmt.Errorf("manager not found")
+	}
+	return nil
 }
 
 func (r *repository) GetPaymentSummary(ctx context.Context, userID int, managerID *int) ([]*PaymentSummary, error) {
@@ -97,8 +155,8 @@ type repository struct{ db *pgxpool.Pool }
 
 func NewRepository(db *pgxpool.Pool) Repository { return &repository{db: db} }
 
-const columns = `id, user_id, name, email, phone, fixed_salary, commission_percent_default, is_active, created_at, updated_at`
-const qualifiedColumns = `m.id, m.user_id, m.name, m.email, m.phone, m.fixed_salary, m.commission_percent_default, m.is_active, m.created_at, m.updated_at`
+const columns = `id, user_id, name, COALESCE(email,''), COALESCE(phone,''), fixed_salary, commission_percent_default, is_active, created_at, updated_at`
+const qualifiedColumns = `m.id, m.user_id, m.name, COALESCE(m.email,''), COALESCE(m.phone,''), m.fixed_salary, m.commission_percent_default, m.is_active, m.created_at, m.updated_at`
 
 func scan(row pgx.Row) (*Manager, error) {
 	m := &Manager{}
@@ -177,6 +235,20 @@ func (r *repository) Get(ctx context.Context, userID, id int) (*Manager, error) 
 }
 
 func (r *repository) Update(ctx context.Context, userID, id int, req *UpdateManagerRequest) (*Manager, error) {
+	// The employee record is the canonical source for shared profile fields.
+	// The database trigger mirrors them back to the linked manager profile.
+	if req.Name != nil || req.Email != nil || req.FixedSalary != nil {
+		if _, err := r.db.Exec(ctx, `
+			UPDATE employees e SET
+				name=COALESCE($3,name),
+				email=COALESCE($4,email),
+				default_salary=COALESCE($5,default_salary),
+				updated_at=NOW()
+			FROM managers m
+			WHERE m.id=$2 AND m.user_id=$1 AND m.employee_id=e.id`, userID, id, req.Name, req.Email, req.FixedSalary); err != nil {
+			return nil, fmt.Errorf("update manager employee profile: %w", err)
+		}
+	}
 	updates := make([]string, 0)
 	args := []interface{}{userID, id}
 	placeholder := 3
@@ -232,11 +304,12 @@ func (r *repository) Update(ctx context.Context, userID, id int, req *UpdateMana
 // default, so re-assigning a client to another manager immediately moves the commission with it.
 func (r *repository) GetSalaryReport(ctx context.Context, userID int, managerID *int) ([]*ManagerSalaryReport, error) {
 	query := `
-		SELECT m.id, m.name, m.fixed_salary, m.commission_percent_default,
+		SELECT m.id, m.name, COALESCE(MAX(e.default_salary),m.fixed_salary), m.commission_percent_default,
 		       COUNT(c.id) AS client_count,
 		       COALESCE(SUM(COALESCE(c.initial_deposit,0) + COALESCE(cp.total,0)), 0) AS total_paid,
 		       COALESCE(SUM((COALESCE(c.initial_deposit,0) + COALESCE(cp.total,0)) * COALESCE(c.commission_percent, m.commission_percent_default) / 100.0), 0) AS commission_amount
 		FROM managers m
+		LEFT JOIN employees e ON e.id=m.employee_id AND e.user_id=m.user_id
 		LEFT JOIN clients c ON c.responsible_manager_id = m.id AND c.user_id = m.user_id
 		LEFT JOIN LATERAL (SELECT SUM(amount) AS total FROM client_payments WHERE client_id=c.id AND user_id=m.user_id) cp ON TRUE
 		WHERE m.user_id = $1`

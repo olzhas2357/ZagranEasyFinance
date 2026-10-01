@@ -12,8 +12,6 @@ interface SalaryFormProps {
   onCancel?: () => void;
 }
 
-const BONUS_RATE = 0.1;
-
 function toMonthInput(value: string | Date | undefined): string {
   if (!value) return '';
   const d = new Date(value);
@@ -47,7 +45,7 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
       .catch(() => setEmployees([]));
   }, []);
 
-  const bonus = formData.clientPayments * BONUS_RATE;
+	const bonus = salary?.bonus || 0;
   const total = formData.baseSalary + bonus - formData.deductions;
 
   const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -157,10 +155,11 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
             type="number"
             name="baseSalary"
             value={formData.baseSalary}
-            onChange={handleChange}
+            readOnly
             step="0.01"
-            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+            className="w-full px-3 py-2.5 bg-slate-800/60 border border-slate-700 rounded-lg text-sm text-slate-400 cursor-not-allowed"
           />
+		  <p className="mt-1 text-xs text-slate-500">Рассчитывается по транзакциям клиентов за месяц</p>
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-2">
@@ -192,7 +191,7 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-slate-800/60 border border-slate-700 rounded-lg">
         <div>
-          <span className="block text-sm font-medium text-slate-400">Бонус (10% от платежей)</span>
+		  <span className="block text-sm font-medium text-slate-400">Комиссия менеджера</span>
           <span className="text-lg font-semibold text-slate-100">
             ₸{bonus.toLocaleString('en-US', { maximumFractionDigits: 0 })}
           </span>

@@ -41,6 +41,10 @@ func (h *Handler) CreateEmployee(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request body: "+err.Error(), http.StatusBadRequest)
 		return
 	}
+	if req.DefaultSalary != 0 && !middleware.CanEditFixedSalary(middleware.GetRole(r.Context())) {
+		http.Error(w, "only the director or administrator can set fixed salary", http.StatusForbidden)
+		return
+	}
 
 	employee, err := h.service.CreateEmployee(r.Context(), userID, &req)
 	if err != nil {
@@ -142,6 +146,10 @@ func (h *Handler) UpdateEmployee(w http.ResponseWriter, r *http.Request) {
 	var req UpdateEmployeeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	if req.DefaultSalary != nil && !middleware.CanEditFixedSalary(middleware.GetRole(r.Context())) {
+		http.Error(w, "only the director or administrator can change fixed salary", http.StatusForbidden)
 		return
 	}
 

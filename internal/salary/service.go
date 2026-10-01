@@ -43,26 +43,29 @@ func (s *service) CreateSalary(ctx context.Context, userID int, req *CreateSalar
 		return nil, fmt.Errorf("employee_id is required")
 	}
 
-	if _, err := s.employeeRepo.GetEmployeeByID(ctx, req.EmployeeID, userID); err != nil {
+	emp, err := s.employeeRepo.GetEmployeeByID(ctx, req.EmployeeID, userID)
+	if err != nil {
 		return nil, fmt.Errorf("employee not found")
 	}
-
-	if req.Status == "" {
-		req.Status = StatusDraft
+	month := normalizeMonth(req.Month.Time())
+	clientPayments, bonus := 0.0, 0.0
+	if emp.Role == employee.RoleManager {
+		clientPayments, bonus, err = s.repo.GetManagerCompensation(ctx, userID, emp.ID, month)
+		if err != nil {
+			return nil, err
+		}
 	}
-
-	bonus := CalculateBonus(req.ClientPayments)
-	total := CalculateTotal(req.BaseSalary, bonus, req.Deductions)
+	total := CalculateTotal(emp.DefaultSalary, bonus, req.Deductions)
 
 	record := &Salary{
 		EmployeeID:     req.EmployeeID,
-		Month:          normalizeMonth(req.Month.Time()),
-		BaseSalary:     req.BaseSalary,
-		ClientPayments: req.ClientPayments,
+		Month:          month,
+		BaseSalary:     emp.DefaultSalary,
+		ClientPayments: clientPayments,
 		Bonus:          bonus,
 		Deductions:     req.Deductions,
 		TotalSalary:    total,
-		Status:         req.Status,
+		Status:         StatusDraft,
 	}
 
 	created, err := s.repo.CreateSalary(ctx, userID, record)
@@ -108,25 +111,30 @@ func (s *service) UpdateSalary(ctx context.Context, userID int, id int, req *Upd
 	if err != nil {
 		return nil, err
 	}
+	if existing.Status != StatusDraft {
+		return nil, fmt.Errorf("only draft salary can be changed")
+	}
 
 	baseSalary := existing.BaseSalary
 	if req.BaseSalary != nil {
 		baseSalary = *req.BaseSalary
 	}
-	clientPayments := existing.ClientPayments
-	if req.ClientPayments != nil {
-		clientPayments = *req.ClientPayments
-	}
+	clientPayments := 0.0
 	deductions := existing.Deductions
 	if req.Deductions != nil {
 		deductions = *req.Deductions
 	}
-	status := existing.Status
-	if req.Status != nil {
-		status = *req.Status
+	bonus := 0.0
+	emp, err := s.employeeRepo.GetEmployeeByID(ctx, existing.EmployeeID, userID)
+	if err != nil {
+		return nil, err
 	}
-
-	bonus := CalculateBonus(clientPayments)
+	if emp.Role == employee.RoleManager {
+		clientPayments, bonus, err = s.repo.GetManagerCompensation(ctx, userID, emp.ID, existing.Month)
+		if err != nil {
+			return nil, err
+		}
+	}
 	total := CalculateTotal(baseSalary, bonus, deductions)
 
 	updated, err := s.repo.UpsertSalary(ctx, userID, &Salary{
@@ -137,7 +145,7 @@ func (s *service) UpdateSalary(ctx context.Context, userID int, id int, req *Upd
 		Bonus:          bonus,
 		Deductions:     deductions,
 		TotalSalary:    total,
-		Status:         status,
+		Status:         existing.Status,
 	})
 	if err != nil {
 		return nil, err
@@ -148,6 +156,13 @@ func (s *service) UpdateSalary(ctx context.Context, userID int, id int, req *Upd
 
 // DeleteSalary deletes a salary record
 func (s *service) DeleteSalary(ctx context.Context, userID int, id int) error {
+	record, err := s.repo.GetSalaryByID(ctx, id, userID)
+	if err != nil {
+		return err
+	}
+	if record.Status != StatusDraft {
+		return fmt.Errorf("only draft salary can be deleted")
+	}
 	return s.repo.DeleteSalary(ctx, id, userID)
 }
 
@@ -175,14 +190,20 @@ func (s *service) CalculateMonthlySalaries(ctx context.Context, userID int, req 
 			return nil, fmt.Errorf("employee %d not found", entry.EmployeeID)
 		}
 
-		bonus := CalculateBonus(entry.ClientPayments)
+		clientPayments, bonus := 0.0, 0.0
+		if emp.Role == employee.RoleManager {
+			clientPayments, bonus, err = s.repo.GetManagerCompensation(ctx, userID, emp.ID, month)
+			if err != nil {
+				return nil, err
+			}
+		}
 		total := CalculateTotal(emp.DefaultSalary, bonus, entry.Deductions)
 
 		record := &Salary{
 			EmployeeID:     emp.ID,
 			Month:          month,
 			BaseSalary:     emp.DefaultSalary,
-			ClientPayments: entry.ClientPayments,
+			ClientPayments: clientPayments,
 			Bonus:          bonus,
 			Deductions:     entry.Deductions,
 			TotalSalary:    total,
@@ -202,6 +223,13 @@ func (s *service) CalculateMonthlySalaries(ctx context.Context, userID int, req 
 
 // ApproveSalary marks a salary record as approved
 func (s *service) ApproveSalary(ctx context.Context, userID int, id int) (*SalaryResponse, error) {
+	existing, err := s.repo.GetSalaryByID(ctx, id, userID)
+	if err != nil {
+		return nil, err
+	}
+	if existing.Status != StatusDraft {
+		return nil, fmt.Errorf("only draft salary can be approved")
+	}
 	record, err := s.repo.UpdateSalaryStatus(ctx, id, userID, StatusApproved)
 	if err != nil {
 		return nil, err
@@ -212,7 +240,7 @@ func (s *service) ApproveSalary(ctx context.Context, userID int, id int) (*Salar
 
 // MarkAsPaid marks a salary record as paid
 func (s *service) MarkAsPaid(ctx context.Context, userID int, id int) (*SalaryResponse, error) {
-	record, err := s.repo.UpdateSalaryStatus(ctx, id, userID, StatusPaid)
+	record, err := s.repo.MarkAsPaid(ctx, id, userID)
 	if err != nil {
 		return nil, err
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/Dominic-Talgatto/go-project/internal/middleware"
 	"github.com/go-chi/chi/v5"
@@ -19,11 +20,60 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Get("/salary-report", h.GetSalaryReport)
 	r.Get("/payment-summary", h.GetPaymentSummary)
 	r.Get("/notifications", h.GetNotifications)
+	r.Get("/plans", h.GetMonthlyPlans)
+	r.Put("/plans/{id}", h.UpdateMonthlyPlan)
 	r.Patch("/notifications/{notificationID}/read", h.MarkNotificationRead)
 	r.Get("/{id}", h.Get)
 	r.Get("/{id}/salary-report", h.GetManagerSalaryReport)
 	r.Patch("/{id}", h.Update)
 	r.Patch("/{id}/deactivate", h.Deactivate)
+}
+
+func (h *Handler) GetMonthlyPlans(w http.ResponseWriter, r *http.Request) {
+	uid, ok := userID(r)
+	if !ok {
+		http.Error(w, "Unauthorized", 401)
+		return
+	}
+	month, err := time.Parse("2006-01", r.URL.Query().Get("month"))
+	if err != nil {
+		http.Error(w, "month must be YYYY-MM", 400)
+		return
+	}
+	filter, err := h.managerFilter(r, uid)
+	if err != nil {
+		http.Error(w, err.Error(), 403)
+		return
+	}
+	items, err := h.service.GetMonthlyPlans(r.Context(), uid, filter, month)
+	if err != nil {
+		http.Error(w, err.Error(), 500)
+		return
+	}
+	writeJSON(w, items)
+}
+
+func (h *Handler) UpdateMonthlyPlan(w http.ResponseWriter, r *http.Request) {
+	uid, ok := userID(r)
+	if !ok {
+		http.Error(w, "Unauthorized", 401)
+		return
+	}
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		http.Error(w, "Invalid manager ID", 400)
+		return
+	}
+	var req UpdateMonthlyPlanRequest
+	if json.NewDecoder(r.Body).Decode(&req) != nil {
+		http.Error(w, "Invalid request body", 400)
+		return
+	}
+	if err := h.service.UpdateMonthlyPlan(r.Context(), uid, id, &req); err != nil {
+		http.Error(w, err.Error(), 400)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) GetPaymentSummary(w http.ResponseWriter, r *http.Request) {
@@ -147,6 +197,14 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
+	if req.FixedSalary != 0 && !middleware.CanEditFixedSalary(middleware.GetRole(r.Context())) {
+		http.Error(w, "only the director or administrator can set fixed salary", http.StatusForbidden)
+		return
+	}
+	if req.CommissionPercentDefault != 0 && !middleware.CanEditManagerCommission(middleware.GetRole(r.Context())) {
+		http.Error(w, "only the director or administrator can set manager commission", http.StatusForbidden)
+		return
+	}
 	m, err := h.service.Create(r.Context(), uid, &req)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -217,6 +275,14 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	var req UpdateManagerRequest
 	if json.NewDecoder(r.Body).Decode(&req) != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	if req.FixedSalary != nil && !middleware.CanEditFixedSalary(middleware.GetRole(r.Context())) {
+		http.Error(w, "only the director or administrator can change fixed salary", http.StatusForbidden)
+		return
+	}
+	if req.CommissionPercentDefault != nil && !middleware.CanEditManagerCommission(middleware.GetRole(r.Context())) {
+		http.Error(w, "only the director or administrator can change manager commission", http.StatusForbidden)
 		return
 	}
 	m, err := h.service.Update(r.Context(), uid, id, &req)

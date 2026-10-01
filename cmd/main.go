@@ -87,6 +87,15 @@ func main() {
 	if err := appdb.EnsureManagerNotificationSchema(context.Background(), db); err != nil {
 		log.Fatalf("could not initialize manager notification schema: %v", err)
 	}
+	if err := appdb.EnsureWorkforceSchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize workforce schema: %v", err)
+	}
+	if err := appdb.EnsurePayrollSchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize payroll schema: %v", err)
+	}
+	if err := appdb.EnsureManagerPlanSchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize manager plan schema: %v", err)
+	}
 
 	// Repositories
 	userRepo := user.NewRepository(db)

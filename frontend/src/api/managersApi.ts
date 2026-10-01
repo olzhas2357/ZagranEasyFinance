@@ -59,6 +59,12 @@ export interface ManagerNotification {
   read_at?: string;
   created_at: string;
 }
+export interface ManagerMonthlyPlan {
+  manager_id:number; name:string; month:string;
+  planned_revenue:number; actual_revenue:number;
+  planned_clients:number; actual_clients:number;
+  planned_sales:number; actual_sales:number;
+}
 
 class ManagersApiClient {
   private client: AxiosInstance;
@@ -85,6 +91,11 @@ class ManagersApiClient {
     return response.data;
   }
 
+  async update(id:number,data:{fixed_salary?:number;commission_percent_default?:number}):Promise<Manager> {
+    const response=await this.client.patch<Manager>(`/${id}`,data);
+    return response.data;
+  }
+
   async getSalaryReport(): Promise<ManagerSalaryReport[]> {
     const response = await this.client.get<ManagerSalaryReport[]>('/salary-report');
     return response.data || [];
@@ -102,6 +113,13 @@ class ManagersApiClient {
 
   async markNotificationRead(id: number): Promise<void> {
     await this.client.patch(`/notifications/${id}/read`);
+  }
+  async getMonthlyPlans(month:string):Promise<ManagerMonthlyPlan[]> {
+    const response=await this.client.get<ManagerMonthlyPlan[]>('/plans',{params:{month}});
+    return response.data||[];
+  }
+  async updateMonthlyPlan(managerId:number,data:{month:string;planned_revenue:number;planned_clients:number;planned_sales:number}):Promise<void> {
+    await this.client.put(`/plans/${managerId}`,data);
   }
 }
 

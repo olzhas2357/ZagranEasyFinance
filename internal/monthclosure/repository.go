@@ -20,6 +20,32 @@ type Repository interface {
 	CloseMonth(ctx context.Context, id int, userID int, notes string, totalIncome, totalExpense float64) (*MonthClosure, error)
 	GetClosedMonths(ctx context.Context, userID int, year *int) ([]*MonthClosure, error)
 	IsMonthClosed(ctx context.Context, userID int, month time.Time) (bool, error)
+	GetTransactionTotals(ctx context.Context, userID int, month time.Time) (float64, float64, error)
+	GetPayrollReadiness(ctx context.Context, userID int, month time.Time) (int, int, error)
+}
+
+func (r *repository) GetTransactionTotals(ctx context.Context, userID int, month time.Time) (float64, float64, error) {
+	var income, expense float64
+	err := r.db.QueryRow(ctx, `SELECT
+		COALESCE(SUM(amount) FILTER (WHERE type='income'),0),
+		COALESCE(SUM(amount) FILTER (WHERE type='expense'),0)
+		FROM transactions WHERE user_id=$1 AND date >= $2::date AND date < ($2::date + INTERVAL '1 month')`,
+		userID, month).Scan(&income, &expense)
+	return income, expense, err
+}
+
+// GetPayrollReadiness reports active employees without a salary and salaries
+// that have not yet reached the paid status for the selected month.
+func (r *repository) GetPayrollReadiness(ctx context.Context, userID int, month time.Time) (int, int, error) {
+	var missing, unpaid int
+	err := r.db.QueryRow(ctx, `SELECT
+		COUNT(*) FILTER (WHERE s.id IS NULL),
+		COUNT(*) FILTER (WHERE s.id IS NOT NULL AND s.status <> 'paid')
+		FROM employees e
+		LEFT JOIN salaries s ON s.employee_id=e.id AND s.user_id=e.user_id AND s.month=$2::date
+		WHERE e.user_id=$1 AND e.status='active'
+		  AND (e.hire_date IS NULL OR e.hire_date < ($2::date + INTERVAL '1 month'))`, userID, month).Scan(&missing, &unpaid)
+	return missing, unpaid, err
 }
 
 // repository implements Repository

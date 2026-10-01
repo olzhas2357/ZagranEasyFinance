@@ -27,3 +27,29 @@ func TestRolePermissions(t *testing.T) {
 		})
 	}
 }
+
+func TestCanEditFixedSalary(t *testing.T) {
+	for _, role := range []string{"owner", "admin", "director"} {
+		if !CanEditFixedSalary(role) {
+			t.Fatalf("expected %q to edit fixed salary", role)
+		}
+	}
+	for _, role := range []string{"operations_director", "sales_head", "manager", "accountant", "viewer"} {
+		if CanEditFixedSalary(role) {
+			t.Fatalf("did not expect %q to edit fixed salary", role)
+		}
+	}
+}
+
+func TestCanEditManagerCommission(t *testing.T) {
+	for _, role := range []string{"owner", "admin", "director"} {
+		if !CanEditManagerCommission(role) {
+			t.Fatalf("expected %q to edit manager commission", role)
+		}
+	}
+	for _, role := range []string{"operations_director", "sales_head", "manager", "accountant", "viewer"} {
+		if CanEditManagerCommission(role) {
+			t.Fatalf("did not expect %q to edit manager commission", role)
+		}
+	}
+}
