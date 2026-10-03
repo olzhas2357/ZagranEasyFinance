@@ -13,6 +13,11 @@ ALTER TABLE salaries ADD COLUMN IF NOT EXISTS payment_transaction_id INT REFEREN
 ALTER TABLE salaries ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ;
 ALTER TABLE salaries ADD COLUMN IF NOT EXISTS pension_rate NUMERIC(6,4) NOT NULL DEFAULT 10;
 ALTER TABLE salaries ADD COLUMN IF NOT EXISTS pension_contribution NUMERIC(15,2) NOT NULL DEFAULT 0;
+ALTER TABLE salaries ADD COLUMN IF NOT EXISTS income_tax_rate NUMERIC(6,4) NOT NULL DEFAULT 10;
+ALTER TABLE salaries ADD COLUMN IF NOT EXISTS income_tax NUMERIC(15,2) NOT NULL DEFAULT 0;
+ALTER TABLE salaries ADD COLUMN IF NOT EXISTS medical_rate NUMERIC(6,4) NOT NULL DEFAULT 2;
+ALTER TABLE salaries ADD COLUMN IF NOT EXISTS medical_contribution NUMERIC(15,2) NOT NULL DEFAULT 0;
+ALTER TABLE salaries ADD COLUMN IF NOT EXISTS statutory_deductions NUMERIC(15,2) NOT NULL DEFAULT 0;
 ALTER TABLE salaries ADD COLUMN IF NOT EXISTS social_rate NUMERIC(6,4) NOT NULL DEFAULT 5;
 ALTER TABLE salaries ADD COLUMN IF NOT EXISTS social_contribution NUMERIC(15,2) NOT NULL DEFAULT 0;
 ALTER TABLE salaries ADD COLUMN IF NOT EXISTS net_salary NUMERIC(15,2) NOT NULL DEFAULT 0;
@@ -24,12 +29,18 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_salaries_social_transaction
   ON salaries(social_transaction_id) WHERE social_transaction_id IS NOT NULL;
 
 UPDATE salaries SET
+	  pension_rate=10,
+	  income_tax_rate=10,
+	  medical_rate=2,
 	  social_rate=CASE WHEN EXTRACT(YEAR FROM month)>=2025 THEN 5 ELSE 3.5 END,
-  pension_contribution=ROUND(LEAST(total_salary,4250000)*0.10,2),
-	  social_contribution=ROUND(LEAST(GREATEST(total_salary-ROUND(LEAST(total_salary,4250000)*0.10,2),85000),595000)*(CASE WHEN EXTRACT(YEAR FROM month)>=2025 THEN 0.05 ELSE 0.035 END),2),
-  net_salary=total_salary-ROUND(LEAST(total_salary,4250000)*0.10,2),
-	  employer_cost=total_salary+ROUND(LEAST(GREATEST(total_salary-ROUND(LEAST(total_salary,4250000)*0.10,2),85000),595000)*(CASE WHEN EXTRACT(YEAR FROM month)>=2025 THEN 0.05 ELSE 0.035 END),2)
-WHERE total_salary>0 AND pension_contribution=0 AND social_contribution=0;
+	  pension_contribution=ROUND(GREATEST(total_salary,0)*0.10,2),
+	  income_tax=ROUND(GREATEST(total_salary,0)*0.10,2),
+	  medical_contribution=ROUND(GREATEST(total_salary,0)*0.02,2),
+	  statutory_deductions=ROUND(GREATEST(total_salary,0)*0.10,2)+ROUND(GREATEST(total_salary,0)*0.10,2)+ROUND(GREATEST(total_salary,0)*0.02,2),
+	  social_contribution=ROUND(LEAST(GREATEST(total_salary-ROUND(GREATEST(total_salary,0)*0.10,2),85000),595000)*(CASE WHEN EXTRACT(YEAR FROM month)>=2025 THEN 0.05 ELSE 0.035 END),2),
+	  net_salary=total_salary-(ROUND(GREATEST(total_salary,0)*0.10,2)+ROUND(GREATEST(total_salary,0)*0.10,2)+ROUND(GREATEST(total_salary,0)*0.02,2)),
+	  employer_cost=total_salary+ROUND(LEAST(GREATEST(total_salary-ROUND(GREATEST(total_salary,0)*0.10,2),85000),595000)*(CASE WHEN EXTRACT(YEAR FROM month)>=2025 THEN 0.05 ELSE 0.035 END),2)
+WHERE total_salary>0;
 
 DO $payroll_backfill$
 DECLARE salary_row RECORD; created_transaction_id INT;

@@ -44,14 +44,14 @@ function AppRoutes() {
   const { isAuthenticated } = useAuth()
   return (
     <Routes>
-      <Route path="/login" element={isAuthenticated ? <Navigate to="/transactions" replace /> : <Login />} />
+    <Route path="/login" element={isAuthenticated ? <Navigate to="/transactions" replace /> : <Login />} />
 		<Route path="/dashboard" element={<ProtectedRoute resource="dashboard"><Dashboard /></ProtectedRoute>} />
+    <Route path="/clients" element={<ProtectedRoute resource="clients"><ClientsPage /></ProtectedRoute>} />
 		<Route path="/transactions" element={<ProtectedRoute resource="transactions"><Transactions /></ProtectedRoute>} />
-		<Route path="/clients" element={<ProtectedRoute resource="clients"><ClientsPage /></ProtectedRoute>} />
 		<Route path="/employees" element={<ProtectedRoute resource="employees"><EmployeesPage /></ProtectedRoute>} />
+    <Route path="/timesheets" element={<ProtectedRoute resource="timesheets"><TimesheetsPage /></ProtectedRoute>} />
 		<Route path="/managers" element={<ProtectedRoute resource="managers"><ManagersPage /></ProtectedRoute>} />
 		<Route path="/salaries" element={<ProtectedRoute resource="salaries"><SalariesPage /></ProtectedRoute>} />
-		<Route path="/timesheets" element={<ProtectedRoute resource="timesheets"><TimesheetsPage /></ProtectedRoute>} />
 		<Route path="/plans" element={<ProtectedRoute resource="plans"><PlansPage /></ProtectedRoute>} />
 		<Route path="/documents" element={<ProtectedRoute resource="documents"><DocumentsPage /></ProtectedRoute>} /> 
 		<Route path="/month-closure" element={<ProtectedRoute resource="month_closures"><MonthClosurePage /></ProtectedRoute>} /> 

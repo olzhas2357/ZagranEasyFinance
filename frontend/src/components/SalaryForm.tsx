@@ -46,7 +46,12 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
   }, []);
 
 	const bonus = salary?.bonus || 0;
-  const total = formData.baseSalary + bonus - formData.deductions;
+  const accrued = Math.max(formData.baseSalary + bonus - formData.deductions, 0);
+  const pensionContribution = accrued * 0.1;
+  const incomeTax = accrued * 0.1;
+  const medicalContribution = accrued * 0.02;
+  const statutoryDeductions = pensionContribution + incomeTax + medicalContribution;
+  const netSalary = accrued - statutoryDeductions;
 
   const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -155,11 +160,12 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
             type="number"
             name="baseSalary"
             value={formData.baseSalary}
-            readOnly
+            onChange={handleChange}
+            min="0"
             step="0.01"
-            className="w-full px-3 py-2.5 bg-slate-800/60 border border-slate-700 rounded-lg text-sm text-slate-400 cursor-not-allowed"
+            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none focus:border-blue-500"
           />
-		  <p className="mt-1 text-xs text-slate-500">Рассчитывается по транзакциям клиентов за месяц</p>
+		  <p className="mt-1 text-xs text-slate-500">Можно изменить до одобрения зарплаты</p>
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-2">
@@ -176,7 +182,7 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-2">
-            Удержания (₸)
+            Прочие удержания (₸)
           </label>
           <input
             type="number"
@@ -189,7 +195,7 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 bg-slate-800/60 border border-slate-700 rounded-lg">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-slate-800/60 border border-slate-700 rounded-lg">
         <div>
 		  <span className="block text-sm font-medium text-slate-400">Комиссия менеджера</span>
           <span className="text-lg font-semibold text-slate-100">
@@ -197,9 +203,22 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
           </span>
         </div>
         <div>
-          <span className="block text-sm font-medium text-slate-400">Итого</span>
+          <span className="block text-sm font-medium text-slate-400">Начислено</span>
           <span className="text-lg font-semibold text-blue-400">
-            ₸{total.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+            ₸{accrued.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+          </span>
+        </div>
+        <div>
+          <span className="block text-sm font-medium text-slate-400">Общие удержания (22%)</span>
+          <span className="text-lg font-semibold text-amber-300">
+            ₸{statutoryDeductions.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+          </span>
+          <span className="block text-xs text-slate-500">ОПВ 10% · ИПН 10% · ВОСМС 2%</span>
+        </div>
+        <div>
+          <span className="block text-sm font-medium text-slate-400">К выплате</span>
+          <span className="text-lg font-semibold text-emerald-300">
+            ₸{netSalary.toLocaleString('en-US', { maximumFractionDigits: 0 })}
           </span>
         </div>
       </div>

@@ -50,10 +50,21 @@ type ServerSalary = {
   bonus: number;
   deductions: number;
   total_salary: number;
-  pension_rate:number; pension_contribution:number;
-  social_rate:number; social_contribution:number;
-  net_salary:number; employer_cost:number;
-  planned_hours:number;worked_hours:number;missing_hours:number;overtime_hours:number;
+  pension_rate: number;
+  pension_contribution: number;
+  income_tax_rate: number;
+  income_tax: number;
+  medical_rate: number;
+  medical_contribution: number;
+  statutory_deductions: number;
+  social_rate: number;
+  social_contribution: number;
+  net_salary: number;
+  employer_cost: number;
+  planned_hours: number;
+  worked_hours: number;
+  missing_hours: number;
+  overtime_hours: number;
   status: SalaryStatus;
   created_at: string;
   updated_at: string;
@@ -79,10 +90,21 @@ function toSalary(s: ServerSalary): Salary {
     bonus: s.bonus,
     deductions: s.deductions,
     totalSalary: s.total_salary,
-    pensionRate:s.pension_rate,pensionContribution:s.pension_contribution,
-    socialRate:s.social_rate,socialContribution:s.social_contribution,
-    netSalary:s.net_salary,employerCost:s.employer_cost,
-    plannedHours:s.planned_hours,workedHours:s.worked_hours,missingHours:s.missing_hours,overtimeHours:s.overtime_hours,
+    pensionRate: s.pension_rate,
+    pensionContribution: s.pension_contribution,
+    incomeTaxRate: s.income_tax_rate,
+    incomeTax: s.income_tax,
+    medicalRate: s.medical_rate,
+    medicalContribution: s.medical_contribution,
+    statutoryDeductions: s.statutory_deductions,
+    socialRate: s.social_rate,
+    socialContribution: s.social_contribution,
+    netSalary: s.net_salary,
+    employerCost: s.employer_cost,
+    plannedHours: s.planned_hours,
+    workedHours: s.worked_hours,
+    missingHours: s.missing_hours,
+    overtimeHours: s.overtime_hours,
     status: s.status,
     createdAt: s.created_at,
     updatedAt: s.updated_at,

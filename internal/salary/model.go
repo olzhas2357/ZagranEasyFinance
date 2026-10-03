@@ -56,6 +56,11 @@ type Salary struct {
 	TotalSalary         float64      `db:"total_salary" json:"total_salary"`
 	PensionRate         float64      `db:"pension_rate" json:"pension_rate"`
 	PensionContribution float64      `db:"pension_contribution" json:"pension_contribution"`
+	IncomeTaxRate       float64      `db:"income_tax_rate" json:"income_tax_rate"`
+	IncomeTax           float64      `db:"income_tax" json:"income_tax"`
+	MedicalRate         float64      `db:"medical_rate" json:"medical_rate"`
+	MedicalContribution float64      `db:"medical_contribution" json:"medical_contribution"`
+	StatutoryDeductions float64      `db:"statutory_deductions" json:"statutory_deductions"`
 	SocialRate          float64      `db:"social_rate" json:"social_rate"`
 	SocialContribution  float64      `db:"social_contribution" json:"social_contribution"`
 	NetSalary           float64      `db:"net_salary" json:"net_salary"`
@@ -112,6 +117,11 @@ type SalaryResponse struct {
 	TotalSalary         float64      `json:"total_salary"`
 	PensionRate         float64      `json:"pension_rate"`
 	PensionContribution float64      `json:"pension_contribution"`
+	IncomeTaxRate       float64      `json:"income_tax_rate"`
+	IncomeTax           float64      `json:"income_tax"`
+	MedicalRate         float64      `json:"medical_rate"`
+	MedicalContribution float64      `json:"medical_contribution"`
+	StatutoryDeductions float64      `json:"statutory_deductions"`
 	SocialRate          float64      `json:"social_rate"`
 	SocialContribution  float64      `json:"social_contribution"`
 	NetSalary           float64      `json:"net_salary"`
@@ -167,7 +177,10 @@ func NewSalaryResponse(s *Salary) *SalaryResponse {
 		Deductions:     s.Deductions,
 		TotalSalary:    s.TotalSalary,
 		PensionRate:    s.PensionRate, PensionContribution: s.PensionContribution,
-		SocialRate: s.SocialRate, SocialContribution: s.SocialContribution,
+		IncomeTaxRate: s.IncomeTaxRate, IncomeTax: s.IncomeTax,
+		MedicalRate: s.MedicalRate, MedicalContribution: s.MedicalContribution,
+		StatutoryDeductions: s.StatutoryDeductions,
+		SocialRate:          s.SocialRate, SocialContribution: s.SocialContribution,
 		NetSalary: s.NetSalary, EmployerCost: s.EmployerCost,
 		PlannedHours: s.PlannedHours, WorkedHours: s.WorkedHours,
 		MissingHours: s.MissingHours, OvertimeHours: s.OvertimeHours,

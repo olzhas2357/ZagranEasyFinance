@@ -223,9 +223,12 @@ export function SalariesPage() {
 				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Часы план / факт</th>
 				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Оплаты клиентов</th>
 				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Комиссия</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Удержания</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Итого</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Прочие удержания</th>
+                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Начислено</th>
 				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">ОПВ</th>
+				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">ИПН</th>
+				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">ВОСМС</th>
+				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Общие удержания</th>
 				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">К выплате</th>
 				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Соц. отчисления</th>
 				  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Расход компании</th>
@@ -247,6 +250,9 @@ export function SalariesPage() {
                     <td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.deductions)}</td>
                     <td className="px-6 py-4 text-sm text-slate-100 font-semibold">{formatMoney(s.totalSalary)}</td>
 					<td className="px-6 py-4 text-sm text-amber-300">{formatMoney(s.pensionContribution)} ({s.pensionRate}%)</td>
+					<td className="px-6 py-4 text-sm text-amber-300">{formatMoney(s.incomeTax)} ({s.incomeTaxRate}%)</td>
+					<td className="px-6 py-4 text-sm text-amber-300">{formatMoney(s.medicalContribution)} ({s.medicalRate}%)</td>
+					<td className="px-6 py-4 text-sm text-rose-300 font-semibold">{formatMoney(s.statutoryDeductions)}</td>
 					<td className="px-6 py-4 text-sm text-emerald-300 font-semibold">{formatMoney(s.netSalary)}</td>
 					<td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.socialContribution)} ({s.socialRate}%)</td>
 					<td className="px-6 py-4 text-sm text-blue-300">{formatMoney(s.employerCost)}</td>
@@ -262,7 +268,7 @@ export function SalariesPage() {
                             onClick={() => handleEdit(s)}
                             className="px-3 py-1 bg-blue-500/15 text-blue-300 rounded hover:bg-blue-500/25 font-medium"
                           >
-                            Удержания
+                            Изменить
                           </button>
                           <button
                             onClick={() => handleApprove(s.id)}

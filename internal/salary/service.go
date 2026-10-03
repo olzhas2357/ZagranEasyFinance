@@ -66,6 +66,9 @@ func (s *service) CreateSalary(ctx context.Context, userID int, req *CreateSalar
 		return nil, fmt.Errorf("approve employee timesheet before salary calculation: %w", err)
 	}
 	base, missing, overtime := proratedSalary(emp.DefaultSalary, planned, worked)
+	if req.BaseSalary > 0 {
+		base = req.BaseSalary
+	}
 	clientPayments, bonus := 0.0, 0.0
 	if emp.Role == employee.RoleManager {
 		clientPayments, bonus, err = s.repo.GetManagerCompensation(ctx, userID, emp.ID, month)
