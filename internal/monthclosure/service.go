@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-
-	"github.com/Dominic-Talgatto/go-project/internal/plan"
 )
 
 // Service defines the business logic for month closures
@@ -17,18 +15,43 @@ type Service interface {
 	UpdateMonthClosure(ctx context.Context, userID int, id int, req *UpdateMonthClosureRequest) (*MonthClosureResponse, error)
 	DeleteMonthClosure(ctx context.Context, userID int, id int) error
 	CloseMonth(ctx context.Context, userID int, id int, notes string) (*MonthClosureResponse, error)
+	GetMonthReadiness(ctx context.Context, userID int, month time.Time) (*MonthReadiness, error)
+	ClosePeriod(ctx context.Context, userID int, req *ClosePeriodRequest) (*MonthClosureResponse, error)
 	GetClosedMonths(ctx context.Context, userID int, year *int) ([]*MonthClosureResponse, error)
+}
+
+func parsePeriod(value string) (time.Time, error) {
+	month, err := time.Parse("2006-01", value)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("month must be in format YYYY-MM")
+	}
+	return month, nil
+}
+
+func (s *service) GetMonthReadiness(ctx context.Context, userID int, month time.Time) (*MonthReadiness, error) {
+	return s.repo.GetMonthReadiness(ctx, userID, month)
+}
+
+func (s *service) ClosePeriod(ctx context.Context, userID int, req *ClosePeriodRequest) (*MonthClosureResponse, error) {
+	month, err := parsePeriod(req.Month)
+	if err != nil {
+		return nil, err
+	}
+	mc, err := s.repo.ClosePeriod(ctx, userID, month, req.Notes, req.CarryForward)
+	if err != nil {
+		return nil, err
+	}
+	return NewMonthClosureResponse(mc), nil
 }
 
 // service implements Service
 type service struct {
-	repo     Repository
-	planRepo plan.Repository
+	repo Repository
 }
 
-// NewService creates a new month closure service
-func NewService(repo Repository, planRepo plan.Repository) Service {
-	return &service{repo: repo, planRepo: planRepo}
+// NewService creates a new month closure service.
+func NewService(repo Repository) Service {
+	return &service{repo: repo}
 }
 
 // CreateMonthClosure creates a new month closure
@@ -128,46 +151,10 @@ func (s *service) CloseMonth(ctx context.Context, userID int, id int, notes stri
 	if err != nil {
 		return nil, fmt.Errorf("invalid month on closure record: %w", err)
 	}
-	missingSalaries, unpaidSalaries, err := s.repo.GetPayrollReadiness(ctx, userID, month)
-	if err != nil {
-		return nil, fmt.Errorf("failed to verify payroll: %w", err)
-	}
-	if missingSalaries > 0 || unpaidSalaries > 0 {
-		return nil, fmt.Errorf("cannot close month: salaries missing for %d employees, unpaid salaries: %d", missingSalaries, unpaidSalaries)
-	}
-
-	plans, err := s.planRepo.GetPlansByMonth(ctx, userID, month)
-	if err != nil {
-		return nil, fmt.Errorf("failed to load plans for month: %w", err)
-	}
-
-	totalIncome, totalExpense, err := s.repo.GetTransactionTotals(ctx, userID, month)
-	if err != nil {
-		return nil, fmt.Errorf("failed to calculate transaction totals: %w", err)
-	}
-
-	mc, err := s.repo.CloseMonth(ctx, id, userID, notes, totalIncome, totalExpense)
+	mc, err := s.repo.ClosePeriod(ctx, userID, month, notes, true)
 	if err != nil {
 		return nil, err
 	}
-
-	nextMonth := time.Date(month.Year(), month.Month()+1, 1, 0, 0, 0, 0, time.UTC)
-	for _, p := range plans {
-		if p.ActualAmount <= 0 {
-			continue
-		}
-		_, err := s.planRepo.CreatePlan(ctx, userID, &plan.CreatePlanRequest{
-			Month:         nextMonth,
-			Type:          p.Type,
-			Category:      p.Category,
-			PlannedAmount: p.ActualAmount,
-			Comments:      fmt.Sprintf("Перенесено из закрытия %s", existing.Month),
-		})
-		if err != nil {
-			return nil, fmt.Errorf("failed to carry forward plan for category %q: %w", p.Category, err)
-		}
-	}
-
 	return NewMonthClosureResponse(mc), nil
 }
 

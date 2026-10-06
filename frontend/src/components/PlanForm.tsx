@@ -11,6 +11,9 @@ interface PlanFormProps {
   onCancel?: () => void;
 }
 
+const INCOME_CATEGORIES = ['Первоначальная оплата клиента', 'Получено от клиентов', 'Оплата клиента', 'Продажи', 'Услуги'];
+const EXPENSE_CATEGORIES = ['Офис', 'Аренда', 'Коммунальные услуги', 'Зарплата', 'Социальные отчисления', 'Оборудование', 'Маркетинг', 'Транспорт', 'Налоги', 'Прочее'];
+
 export function PlanForm({ plan, month, onSuccess, onCancel }: PlanFormProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +33,7 @@ export function PlanForm({ plan, month, onSuccess, onCancel }: PlanFormProps) {
 
     setFormData((prev) => ({
       ...prev,
-      [name]: name === 'planned_amount' || name === 'actual_amount'
+      [name]: name === 'planned_amount'
         ? parseFloat(value) || 0
         : value,
     }));
@@ -39,7 +42,7 @@ export function PlanForm({ plan, month, onSuccess, onCancel }: PlanFormProps) {
   const handleDateChange = (value: string) => {
     setFormData((prev) => ({
       ...prev,
-      month: value ? new Date(value) : new Date(),
+      month: value ? new Date(`${value}-01T00:00:00`) : new Date(),
     }));
   };
 
@@ -55,7 +58,6 @@ export function PlanForm({ plan, month, onSuccess, onCancel }: PlanFormProps) {
           type: formData.type as PlanType,
           category: formData.category,
           planned_amount: formData.planned_amount,
-          actual_amount: formData.actual_amount,
           comments: formData.comments,
         };
         await plansApi.updatePlan(plan.id, updateData);
@@ -90,16 +92,16 @@ export function PlanForm({ plan, month, onSuccess, onCancel }: PlanFormProps) {
       )}
 
       {/* Month and Type */}
-      <div className="grid grid-cols-2 gap-4">
+      <div>
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-1.5">
             Месяц *
           </label>
           <input
-            type="date"
+            type="month"
             value={
               formData.month
-                ? new Date(formData.month).toISOString().split('T')[0]
+                ? `${new Date(formData.month).getFullYear()}-${String(new Date(formData.month).getMonth() + 1).padStart(2, '0')}`
                 : ''
             }
             onChange={(e) => handleDateChange(e.target.value)}
@@ -131,16 +133,23 @@ export function PlanForm({ plan, month, onSuccess, onCancel }: PlanFormProps) {
         <input
           type="text"
           name="category"
+          list="plan-categories"
           value={formData.category || ''}
           onChange={handleChange}
           placeholder="Например, Визы или Реклама"
           required
           className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
         />
+        <datalist id="plan-categories">
+          {(formData.type === PlanType.INCOME ? INCOME_CATEGORIES : EXPENSE_CATEGORIES).map((category) => (
+            <option key={category} value={category} />
+          ))}
+        </datalist>
+        <p className="mt-1 text-xs text-slate-500">Название должно совпадать с категорией операции для автоматической сверки.</p>
       </div>
 
       {/* Amounts */}
-      <div className="grid grid-cols-2 gap-4">
+      <div>
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-1.5">
             Плановая сумма (₸) *
@@ -155,20 +164,11 @@ export function PlanForm({ plan, month, onSuccess, onCancel }: PlanFormProps) {
             className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
           />
         </div>
-        <div>
-          <label className="block text-sm font-medium text-slate-300 mb-1.5">
-            Фактическая сумма (₸)
-          </label>
-          <input
-            type="number"
-            name="actual_amount"
-            value={formData.actual_amount || 0}
-            onChange={handleChange}
-            step="0.01"
-            className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
-          />
-        </div>
       </div>
+
+      <p className="text-sm text-slate-500">
+        Факт рассчитывается автоматически по операциям с совпадающими типом и категорией.
+      </p>
 
       {/* Comments */}
       <div>

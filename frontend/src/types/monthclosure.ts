@@ -33,6 +33,25 @@ export interface CloseMonthRequest {
   notes?: string;
 }
 
+export interface ClosePeriodRequest {
+  month: string;
+  notes?: string;
+  carry_forward: boolean;
+}
+
+export interface MonthReadiness {
+  month: string;
+  missing_salaries: number;
+  unpaid_salaries: number;
+  unreconciled_count: number;
+  unreconciled_amount: number;
+  pending_documents: number;
+  transaction_count: number;
+  plan_count: number;
+  is_closed: boolean;
+  can_close: boolean;
+}
+
 export interface UpdateMonthClosureRequest {
   notes?: string;
   status?: MonthClosureStatus;

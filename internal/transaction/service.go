@@ -7,17 +7,39 @@ import (
 )
 
 type Service struct {
-	repo *Repository
+	repo     *Repository
+	closures ClosureChecker
 }
 
-func NewService(repo *Repository) *Service {
-	return &Service{repo: repo}
+type ClosureChecker interface {
+	IsMonthClosed(ctx context.Context, userID int, month time.Time) (bool, error)
+}
+
+func NewService(repo *Repository, closures ClosureChecker) *Service {
+	return &Service{repo: repo, closures: closures}
+}
+
+func (s *Service) checkMonthOpen(ctx context.Context, userID int, date time.Time) error {
+	if s.closures == nil {
+		return nil
+	}
+	closed, err := s.closures.IsMonthClosed(ctx, userID, date)
+	if err != nil {
+		return err
+	}
+	if closed {
+		return errors.New("financial period is closed and cannot be modified")
+	}
+	return nil
 }
 
 func (s *Service) Create(ctx context.Context, userID int, req CreateRequest) (*Transaction, error) {
 	date, err := time.Parse("2006-01-02", req.Date)
 	if err != nil {
 		return nil, errors.New("invalid date format, use YYYY-MM-DD")
+	}
+	if err := s.checkMonthOpen(ctx, userID, date); err != nil {
+		return nil, err
 	}
 	if req.Amount <= 0 {
 		return nil, errors.New("amount must be positive")
@@ -80,6 +102,9 @@ func (s *Service) Update(ctx context.Context, id, userID int, req UpdateRequest)
 	if err != nil {
 		return nil, errors.New("transaction not found")
 	}
+	if err := s.checkMonthOpen(ctx, userID, t.Date); err != nil {
+		return nil, err
+	}
 	if req.Amount != nil {
 		if *req.Amount <= 0 {
 			return nil, errors.New("amount must be positive")
@@ -104,6 +129,9 @@ func (s *Service) Update(ctx context.Context, id, userID int, req UpdateRequest)
 			return nil, errors.New("invalid date format, use YYYY-MM-DD")
 		}
 		t.Date = date
+	}
+	if err := s.checkMonthOpen(ctx, userID, t.Date); err != nil {
+		return nil, err
 	}
 	if req.ClientID != nil {
 		if *req.ClientID == 0 {
@@ -132,6 +160,13 @@ func (s *Service) Update(ctx context.Context, id, userID int, req UpdateRequest)
 }
 
 func (s *Service) Delete(ctx context.Context, id, userID int) error {
+	t, err := s.repo.GetByID(ctx, id, userID)
+	if err != nil {
+		return errors.New("transaction not found")
+	}
+	if err := s.checkMonthOpen(ctx, userID, t.Date); err != nil {
+		return err
+	}
 	return s.repo.Delete(ctx, id, userID)
 }
 

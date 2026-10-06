@@ -108,11 +108,9 @@ func main() {
 
 	// Services
 	userService := user.NewService(userRepo)
-	txService := transaction.NewService(txRepo)
 
 	// Handlers
 	userHandler := user.NewHandler(userService)
-	txHandler := transaction.NewHandler(txService)
 	dashHandler := dashboard.NewHandler(dashRepo)
 
 	uploadDir := os.Getenv("UPLOAD_DIR")
@@ -147,8 +145,10 @@ func main() {
 	planRepo := plan.NewRepository(db)
 
 	monthClosureRepo := monthclosure.NewRepository(db)
-	monthClosureService := monthclosure.NewService(monthClosureRepo, planRepo)
+	monthClosureService := monthclosure.NewService(monthClosureRepo)
 	monthClosureHandler := monthclosure.NewHandler(monthClosureService)
+	txService := transaction.NewService(txRepo, monthClosureRepo)
+	txHandler := transaction.NewHandler(txService)
 
 	planService := plan.NewService(planRepo, monthClosureRepo)
 	planHandler := plan.NewHandler(planService)

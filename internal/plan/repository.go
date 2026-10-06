@@ -64,9 +64,15 @@ func (r *repository) CreatePlan(ctx context.Context, userID int, req *CreatePlan
 // GetPlanByID retrieves a plan by ID
 func (r *repository) GetPlanByID(ctx context.Context, id int, userID int) (*Plan, error) {
 	query := `
-		SELECT id, user_id, month, type, category, planned_amount, actual_amount, comments, created_at, updated_at
-		FROM plans
-		WHERE id = $1 AND user_id = $2
+		SELECT p.id, p.user_id, p.month, p.type, p.category, p.planned_amount,
+		       COALESCE((SELECT SUM(t.amount) FROM transactions t
+		         WHERE t.user_id=p.user_id AND t.type=p.type
+		           AND LOWER(TRIM(t.category))=LOWER(TRIM(p.category))
+		           AND t.date >= DATE_TRUNC('month',p.month)
+		           AND t.date < DATE_TRUNC('month',p.month)+INTERVAL '1 month'),0),
+		       p.comments, p.created_at, p.updated_at
+		FROM plans p
+		WHERE p.id = $1 AND p.user_id = $2
 	`
 
 	plan := &Plan{}
@@ -92,32 +98,38 @@ func (r *repository) GetPlans(ctx context.Context, userID int, filter *PlanFilte
 	}
 
 	query := `
-		SELECT id, user_id, month, type, category, planned_amount, actual_amount, comments, created_at, updated_at
-		FROM plans
-		WHERE user_id = $1
+		SELECT p.id, p.user_id, p.month, p.type, p.category, p.planned_amount,
+		       COALESCE((SELECT SUM(t.amount) FROM transactions t
+		         WHERE t.user_id=p.user_id AND t.type=p.type
+		           AND LOWER(TRIM(t.category))=LOWER(TRIM(p.category))
+		           AND t.date >= DATE_TRUNC('month',p.month)
+		           AND t.date < DATE_TRUNC('month',p.month)+INTERVAL '1 month'),0),
+		       p.comments, p.created_at, p.updated_at
+		FROM plans p
+		WHERE p.user_id = $1
 	`
 	args := []interface{}{userID}
 	paramCount := 2
 
 	if filter.Month != nil {
-		query += fmt.Sprintf(` AND DATE_TRUNC('month', month) = DATE_TRUNC('month', $%d::date)`, paramCount)
+		query += fmt.Sprintf(` AND DATE_TRUNC('month', p.month) = DATE_TRUNC('month', $%d::date)`, paramCount)
 		args = append(args, *filter.Month)
 		paramCount++
 	}
 
 	if filter.Type != nil {
-		query += fmt.Sprintf(` AND type = $%d`, paramCount)
+		query += fmt.Sprintf(` AND p.type = $%d`, paramCount)
 		args = append(args, *filter.Type)
 		paramCount++
 	}
 
 	if filter.Category != nil {
-		query += fmt.Sprintf(` AND category = $%d`, paramCount)
+		query += fmt.Sprintf(` AND p.category = $%d`, paramCount)
 		args = append(args, *filter.Category)
 		paramCount++
 	}
 
-	query += ` ORDER BY month DESC, created_at DESC`
+	query += ` ORDER BY p.month DESC, p.created_at DESC`
 	query += fmt.Sprintf(` LIMIT $%d OFFSET $%d`, paramCount, paramCount+1)
 	args = append(args, filter.Limit, filter.Offset)
 
@@ -231,10 +243,16 @@ func (r *repository) DeletePlan(ctx context.Context, id int, userID int) error {
 // GetPlansByMonth retrieves all plans for a specific month
 func (r *repository) GetPlansByMonth(ctx context.Context, userID int, month time.Time) ([]*Plan, error) {
 	query := `
-		SELECT id, user_id, month, type, category, planned_amount, actual_amount, comments, created_at, updated_at
-		FROM plans
-		WHERE user_id = $1 AND DATE_TRUNC('month', month) = DATE_TRUNC('month', $2::date)
-		ORDER BY type, category
+		SELECT p.id, p.user_id, p.month, p.type, p.category, p.planned_amount,
+		       COALESCE((SELECT SUM(t.amount) FROM transactions t
+		         WHERE t.user_id=p.user_id AND t.type=p.type
+		           AND LOWER(TRIM(t.category))=LOWER(TRIM(p.category))
+		           AND t.date >= DATE_TRUNC('month',p.month)
+		           AND t.date < DATE_TRUNC('month',p.month)+INTERVAL '1 month'),0),
+		       p.comments, p.created_at, p.updated_at
+		FROM plans p
+		WHERE p.user_id = $1 AND DATE_TRUNC('month', p.month) = DATE_TRUNC('month', $2::date)
+		ORDER BY p.type, p.category
 	`
 
 	rows, err := r.db.Query(ctx, query, userID, month)
@@ -262,10 +280,16 @@ func (r *repository) GetPlansByMonth(ctx context.Context, userID int, month time
 // GetPlansByType retrieves all plans of a specific type
 func (r *repository) GetPlansByType(ctx context.Context, userID int, planType PlanType) ([]*Plan, error) {
 	query := `
-		SELECT id, user_id, month, type, category, planned_amount, actual_amount, comments, created_at, updated_at
-		FROM plans
-		WHERE user_id = $1 AND type = $2
-		ORDER BY month DESC
+		SELECT p.id, p.user_id, p.month, p.type, p.category, p.planned_amount,
+		       COALESCE((SELECT SUM(t.amount) FROM transactions t
+		         WHERE t.user_id=p.user_id AND t.type=p.type
+		           AND LOWER(TRIM(t.category))=LOWER(TRIM(p.category))
+		           AND t.date >= DATE_TRUNC('month',p.month)
+		           AND t.date < DATE_TRUNC('month',p.month)+INTERVAL '1 month'),0),
+		       p.comments, p.created_at, p.updated_at
+		FROM plans p
+		WHERE p.user_id = $1 AND p.type = $2
+		ORDER BY p.month DESC
 	`
 
 	rows, err := r.db.Query(ctx, query, userID, planType)
@@ -292,15 +316,37 @@ func (r *repository) GetPlansByType(ctx context.Context, userID int, planType Pl
 
 // GetPlanSummary retrieves aggregated plan data for a month
 func (r *repository) GetPlanSummary(ctx context.Context, userID int, month time.Time) (*PlanSummary, error) {
-	// Get totals by type
 	query := `
-		SELECT
-			COALESCE(SUM(CASE WHEN type = 'income' THEN planned_amount ELSE 0 END), 0) as income_planned,
-			COALESCE(SUM(CASE WHEN type = 'income' THEN actual_amount ELSE 0 END), 0) as income_actual,
-			COALESCE(SUM(CASE WHEN type = 'expense' THEN planned_amount ELSE 0 END), 0) as expense_planned,
-			COALESCE(SUM(CASE WHEN type = 'expense' THEN actual_amount ELSE 0 END), 0) as expense_actual
-		FROM plans
-		WHERE user_id = $1 AND DATE_TRUNC('month', month) = DATE_TRUNC('month', $2::date)
+		WITH plan_totals AS (
+			SELECT
+				COALESCE(SUM(planned_amount) FILTER (WHERE type='income'),0) income_planned,
+				COALESCE(SUM(planned_amount) FILTER (WHERE type='expense'),0) expense_planned
+			FROM plans
+			WHERE user_id=$1 AND DATE_TRUNC('month',month)=DATE_TRUNC('month',$2::date)
+		), transaction_totals AS (
+			SELECT
+				COALESCE(SUM(amount) FILTER (WHERE type='income'),0) income_actual,
+				COALESCE(SUM(amount) FILTER (WHERE type='expense'),0) expense_actual
+			FROM transactions
+			WHERE user_id=$1 AND date>=DATE_TRUNC('month',$2::date)
+			  AND date<DATE_TRUNC('month',$2::date)+INTERVAL '1 month'
+		), unreconciled AS (
+			SELECT COUNT(*) count, COALESCE(SUM(t.amount),0) amount
+			FROM transactions t
+			WHERE t.user_id=$1 AND t.date>=DATE_TRUNC('month',$2::date)
+			  AND t.date<DATE_TRUNC('month',$2::date)+INTERVAL '1 month'
+			  AND NOT EXISTS (
+				SELECT 1 FROM plans p WHERE p.user_id=t.user_id AND p.type=t.type
+				  AND DATE_TRUNC('month',p.month)=DATE_TRUNC('month',$2::date)
+				  AND LOWER(TRIM(p.category))=LOWER(TRIM(t.category))
+			  )
+		)
+		SELECT p.income_planned,t.income_actual,p.expense_planned,t.expense_actual,
+		       u.count,u.amount,EXISTS(
+		         SELECT 1 FROM month_closures mc
+		         WHERE mc.user_id=$1 AND mc.month=TO_CHAR($2::date,'YYYY-MM') AND mc.status='closed'
+		       )
+		FROM plan_totals p CROSS JOIN transaction_totals t CROSS JOIN unreconciled u
 	`
 
 	summary := &PlanSummary{Month: month}
@@ -308,6 +354,7 @@ func (r *repository) GetPlanSummary(ctx context.Context, userID int, month time.
 
 	err := r.db.QueryRow(ctx, query, userID, month).Scan(
 		&incomePlanned, &incomeActual, &expensePlanned, &expenseActual,
+		&summary.UnreconciledCount, &summary.UnreconciledAmount, &summary.IsClosed,
 	)
 
 	if err != nil && err != pgx.ErrNoRows {
@@ -315,17 +362,30 @@ func (r *repository) GetPlanSummary(ctx context.Context, userID int, month time.
 	}
 
 	summary.IncomeTotal = incomePlanned
+	summary.IncomeActual = incomeActual
 	summary.ExpenseTotal = expensePlanned
+	summary.ExpenseActual = expenseActual
 	summary.BalancePlanned = incomePlanned - expensePlanned
 	summary.BalanceActual = incomeActual - expenseActual
 
 	// Get by category
 	catQuery := `
-		SELECT category, type, COALESCE(SUM(planned_amount), 0), COALESCE(SUM(actual_amount), 0)
-		FROM plans
-		WHERE user_id = $1 AND DATE_TRUNC('month', month) = DATE_TRUNC('month', $2::date)
-		GROUP BY category, type
-		ORDER BY type, category
+		WITH plan_categories AS (
+			SELECT MIN(category) category,type,LOWER(TRIM(category)) category_key,SUM(planned_amount) planned_amount
+			FROM plans
+			WHERE user_id=$1 AND DATE_TRUNC('month',month)=DATE_TRUNC('month',$2::date)
+			GROUP BY type,LOWER(TRIM(category))
+		), transaction_categories AS (
+			SELECT type,LOWER(TRIM(category)) category_key,SUM(amount) actual_amount
+			FROM transactions
+			WHERE user_id=$1 AND date>=DATE_TRUNC('month',$2::date)
+			  AND date<DATE_TRUNC('month',$2::date)+INTERVAL '1 month'
+			GROUP BY type,LOWER(TRIM(category))
+		)
+		SELECT p.category,p.type,p.planned_amount,COALESCE(t.actual_amount,0)
+		FROM plan_categories p
+		LEFT JOIN transaction_categories t ON t.type=p.type AND t.category_key=p.category_key
+		ORDER BY p.type,p.category
 	`
 
 	rows, err := r.db.Query(ctx, catQuery, userID, month)

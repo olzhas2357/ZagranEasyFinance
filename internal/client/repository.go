@@ -396,12 +396,29 @@ func (r *repository) UpdateClientStage(ctx context.Context, userID int, id int, 
 
 func (r *repository) syncInitialDepositIncome(ctx context.Context, tx pgx.Tx, client *Client) error {
 	var transactionID int
-	err := tx.QueryRow(ctx, `SELECT transaction_id FROM client_completion_incomes WHERE client_id = $1`, client.ID).Scan(&transactionID)
+	var transactionDate time.Time
+	err := tx.QueryRow(ctx, `SELECT c.transaction_id,t.date FROM client_completion_incomes c
+		JOIN transactions t ON t.id=c.transaction_id WHERE c.client_id=$1`, client.ID).Scan(&transactionID, &transactionDate)
 	if err != nil && err != pgx.ErrNoRows {
 		return fmt.Errorf("failed to read initial-deposit income: %w", err)
 	}
+	checkOpen := func(date time.Time) error {
+		var closed bool
+		if queryErr := tx.QueryRow(ctx, `SELECT EXISTS(
+			SELECT 1 FROM month_closures WHERE user_id=$1 AND month=TO_CHAR($2::date,'YYYY-MM') AND status='closed'
+		)`, client.UserID, date).Scan(&closed); queryErr != nil {
+			return queryErr
+		}
+		if closed {
+			return fmt.Errorf("financial period %s is closed and cannot be modified", date.Format("2006-01"))
+		}
+		return nil
+	}
 	if client.InitialDeposit <= 0 {
 		if err == nil {
+			if checkErr := checkOpen(transactionDate); checkErr != nil {
+				return checkErr
+			}
 			if _, deleteErr := tx.Exec(ctx, `DELETE FROM transactions WHERE id = $1 AND user_id = $2`, transactionID, client.UserID); deleteErr != nil {
 				return fmt.Errorf("failed to remove initial-deposit income: %w", deleteErr)
 			}
@@ -412,6 +429,14 @@ func (r *repository) syncInitialDepositIncome(ctx context.Context, tx pgx.Tx, cl
 	paymentDate := time.Now()
 	if client.InitialDepositDate != nil {
 		paymentDate = *client.InitialDepositDate
+	}
+	if err == nil {
+		if checkErr := checkOpen(transactionDate); checkErr != nil {
+			return checkErr
+		}
+	}
+	if checkErr := checkOpen(paymentDate); checkErr != nil {
+		return checkErr
 	}
 	description := fmt.Sprintf("Первоначальная оплата от клиента %s", client.Name)
 	if err == nil {

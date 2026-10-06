@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/Dominic-Talgatto/go-project/internal/middleware"
 	"github.com/go-chi/chi/v5"
@@ -24,10 +25,52 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Post("/", h.CreateMonthClosure)
 	r.Get("/", h.GetMonthClosures)
 	r.Get("/closed", h.GetClosedMonths)
+	r.Get("/readiness", h.GetMonthReadiness)
+	r.Post("/close-period", h.ClosePeriod)
 	r.Get("/{id}", h.GetMonthClosure)
 	r.Patch("/{id}", h.UpdateMonthClosure)
 	r.Post("/{id}/close", h.CloseMonth)
 	r.Delete("/{id}", h.DeleteMonthClosure)
+}
+
+func (h *Handler) GetMonthReadiness(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetAccountID(r.Context())
+	if userID == 0 {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	month, err := time.Parse("2006-01", r.URL.Query().Get("month"))
+	if err != nil {
+		http.Error(w, "month must be in format YYYY-MM", http.StatusBadRequest)
+		return
+	}
+	readiness, err := h.service.GetMonthReadiness(r.Context(), userID, month)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(readiness)
+}
+
+func (h *Handler) ClosePeriod(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetAccountID(r.Context())
+	if userID == 0 {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	var req ClosePeriodRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	mc, err := h.service.ClosePeriod(r.Context(), userID, &req)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(mc)
 }
 
 // CreateMonthClosure creates a new month closure

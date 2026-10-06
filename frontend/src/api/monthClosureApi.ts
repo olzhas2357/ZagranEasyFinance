@@ -4,6 +4,8 @@ import axios, { type AxiosInstance } from 'axios';
 import type {
   CreateMonthClosureRequest,
   CloseMonthRequest,
+  ClosePeriodRequest,
+  MonthReadiness,
   UpdateMonthClosureRequest,
   MonthClosureResponse,
   MonthClosureFilter,
@@ -15,6 +17,12 @@ const API_BASE_URL = !configuredApiUrl
   : configuredApiUrl.endsWith('/api')
     ? configuredApiUrl
     : `${configuredApiUrl}/api`;
+
+export function getMonthClosureError(error: unknown, fallback: string): string {
+  if (!axios.isAxiosError(error)) return error instanceof Error ? error.message : fallback;
+  const details = typeof error.response?.data === 'string' ? error.response.data.trim() : '';
+  return details || fallback;
+}
 
 class MonthClosureApiClient {
   private api: AxiosInstance;
@@ -85,6 +93,16 @@ class MonthClosureApiClient {
 
   async closeMonth(id: number, req: CloseMonthRequest): Promise<MonthClosureResponse> {
     const response = await this.api.post<MonthClosureResponse>(`/${id}/close`, req);
+    return response.data;
+  }
+
+  async getMonthReadiness(month: string): Promise<MonthReadiness> {
+    const response = await this.api.get<MonthReadiness>('/readiness', { params: { month } });
+    return response.data;
+  }
+
+  async closePeriod(req: ClosePeriodRequest): Promise<MonthClosureResponse> {
+    const response = await this.api.post<MonthClosureResponse>('/close-period', req);
     return response.data;
   }
 

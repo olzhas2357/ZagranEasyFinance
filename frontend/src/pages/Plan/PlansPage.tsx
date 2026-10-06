@@ -1,10 +1,12 @@
 // src/pages/PlansPage.tsx
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { PlanType, type Plan, type PlanSummary } from '../../types/plan';
 import { plansApi } from '../../api/plansApi';
 import { PlanForm } from '../../components/PlanForm';
+import { getMonthClosureError, monthClosureApi } from '../../api/monthClosureApi';
+import type { MonthReadiness } from '../../types/monthclosure';
 
 export function PlansPage() {
   const navigate = useNavigate();
@@ -16,11 +18,16 @@ export function PlansPage() {
   const [selectedPlan, setSelectedPlan] = useState<Plan | undefined>(undefined);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [deleteConfirm, setDeleteConfirm] = useState<number | null>(null);
+  const [readiness, setReadiness] = useState<MonthReadiness | null>(null);
+  const [showCloseDialog, setShowCloseDialog] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [closeNotes, setCloseNotes] = useState('');
+  const [carryForward, setCarryForward] = useState(true);
 
   const formatMoney = (value: number) =>
     new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT', maximumFractionDigits: 0 }).format(value);
 
- const loadData = async () => {
+ const loadData = useCallback(async () => {
   setLoading(true);
   setError(null);
   try {
@@ -45,11 +52,11 @@ export function PlansPage() {
   } finally {
     setLoading(false);
   }
-};
+}, [currentMonth]);
 
   useEffect(() => {
     loadData();
-  }, [currentMonth]);
+  }, [loadData]);
 
   const handlePreviousMonth = () => {
     const prev = new Date(currentMonth);
@@ -91,6 +98,42 @@ export function PlansPage() {
       loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete plan');
+    }
+  };
+
+  const selectedMonth = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, '0')}`;
+  const selectedMonthEnd = `${selectedMonth}-${String(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0).getDate()).padStart(2, '0')}`;
+
+  const handleOpenCloseDialog = async () => {
+    setError(null);
+    setClosing(true);
+    try {
+      const data = await monthClosureApi.getMonthReadiness(selectedMonth);
+      setReadiness(data);
+      setShowCloseDialog(true);
+    } catch (err) {
+      setError(getMonthClosureError(err, 'Не удалось проверить готовность месяца'));
+    } finally {
+      setClosing(false);
+    }
+  };
+
+  const handleClosePeriod = async () => {
+    setClosing(true);
+    setError(null);
+    try {
+      await monthClosureApi.closePeriod({
+        month: selectedMonth,
+        notes: closeNotes,
+        carry_forward: carryForward,
+      });
+      setShowCloseDialog(false);
+      setCloseNotes('');
+      await loadData();
+    } catch (err) {
+      setError(getMonthClosureError(err, 'Не удалось закрыть месяц'));
+    } finally {
+      setClosing(false);
     }
   };
 
@@ -155,7 +198,7 @@ export function PlansPage() {
           <div className="card">
             <p className="text-sm text-slate-400 mb-2">Доход: план / факт</p>
             <p className="text-xl font-bold text-emerald-400">
-              {formatMoney(summary.income_total)} / {formatMoney(summary.categories.filter((c) => c.type === PlanType.INCOME).reduce((total, c) => total + c.actual_amount, 0))}
+              {formatMoney(summary.income_total)} / {formatMoney(summary.income_actual)}
             </p>
           </div>
 
@@ -163,26 +206,38 @@ export function PlansPage() {
           <div className="card">
             <p className="text-sm text-slate-400 mb-2">Расход: план / факт</p>
             <p className="text-xl font-bold text-rose-400">
-              {formatMoney(summary.expense_total)} / {formatMoney(summary.categories.filter((c) => c.type === PlanType.EXPENSE).reduce((total, c) => total + c.actual_amount, 0))}
+              {formatMoney(summary.expense_total)} / {formatMoney(summary.expense_actual)}
             </p>
           </div>
 
           {/* Balance Planned */}
           <div className="card">
-            <p className="text-sm text-slate-400 mb-2">Баланс плановый</p>
+            <p className="text-sm text-slate-400 mb-2">Баланс: план / факт</p>
             <p
-              className={`text-2xl font-bold ${
+              className={`text-xl font-bold ${
                 summary.balance_planned >= 0 ? 'text-emerald-400' : 'text-rose-400'
               }`}
             >
-              {formatMoney(summary.balance_planned)}
+              {formatMoney(summary.balance_planned)} / {formatMoney(summary.balance_actual)}
             </p>
           </div>
 
-          {/* Balance Actual */}
-          <div className="card">
+          {/* Unreconciled operations */}
+          <div
+            className="card cursor-pointer hover:border-slate-600 transition-colors"
+            onClick={() => navigate(`/transactions?date_from=${selectedMonth}-01&date_to=${selectedMonthEnd}`)}
+            onKeyDown={(event) => event.key === 'Enter' && navigate(`/transactions?date_from=${selectedMonth}-01&date_to=${selectedMonthEnd}`)}
+            role="button"
+            tabIndex={0}
+          >
             <p className="text-sm text-slate-400 mb-2">Операций без сверки</p>
-            <p className="text-2xl font-bold text-slate-100">0</p>
+            <p className={`text-2xl font-bold ${summary.unreconciled_count > 0 ? 'text-amber-300' : 'text-emerald-400'}`}>
+              {summary.unreconciled_count}
+            </p>
+            {summary.unreconciled_count > 0 && (
+              <p className="text-xs text-slate-500 mt-1">{formatMoney(summary.unreconciled_amount)}</p>
+            )}
+            <p className="text-xs text-blue-400 mt-2">Открыть операции месяца →</p>
           </div>
         </div>
       )}
@@ -191,7 +246,8 @@ export function PlansPage() {
       <div className="card mb-6 flex flex-wrap gap-3">
         <button
           onClick={handleAddPlan}
-          className="px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-500"
+          disabled={summary?.is_closed}
+          className="px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-500 disabled:opacity-40"
         >
           + Бюджет
         </button>
@@ -202,10 +258,17 @@ export function PlansPage() {
           + Счёт или акт
         </button>
         <button
-          onClick={() => navigate('/month-closure')}
+          onClick={handleOpenCloseDialog}
+          disabled={closing || summary?.is_closed}
           className="px-4 py-2.5 bg-slate-800 text-slate-300 border border-slate-700 rounded-lg text-sm font-medium hover:bg-slate-700"
         >
-          Закрыть месяц
+          {summary?.is_closed ? 'Месяц закрыт' : closing ? 'Проверка...' : `Закрыть ${currentMonth.toLocaleDateString('ru-RU', { month: 'long' })}`}
+        </button>
+        <button
+          onClick={() => navigate('/month-closure')}
+          className="px-4 py-2.5 text-slate-400 rounded-lg text-sm font-medium hover:text-slate-200"
+        >
+          История закрытий
         </button>
       </div>
 
@@ -242,18 +305,20 @@ export function PlansPage() {
                         {formatMoney(plan.actual_amount)}
                       </td>
                       <td className="px-6 py-3 space-x-2">
-                        <button
-                          onClick={() => handleEditPlan(plan)}
-                          className="text-sm px-2 py-1 bg-blue-500/15 text-blue-300 rounded hover:bg-blue-500/25"
-                        >
-                          Редакт.
-                        </button>
-                        <button
-                          onClick={() => setDeleteConfirm(plan.id)}
-                          className="text-sm px-2 py-1 bg-rose-500/15 text-rose-300 rounded hover:bg-rose-500/25"
-                        >
-                          Удалить
-                        </button>
+                        {summary?.is_closed ? <span className="text-xs text-slate-500">Период закрыт</span> : <>
+                          <button
+                            onClick={() => handleEditPlan(plan)}
+                            className="text-sm px-2 py-1 bg-blue-500/15 text-blue-300 rounded hover:bg-blue-500/25"
+                          >
+                            Редакт.
+                          </button>
+                          <button
+                            onClick={() => setDeleteConfirm(plan.id)}
+                            className="text-sm px-2 py-1 bg-rose-500/15 text-rose-300 rounded hover:bg-rose-500/25"
+                          >
+                            Удалить
+                          </button>
+                        </>}
                       </td>
                     </tr>
                   ))}
@@ -294,18 +359,20 @@ export function PlansPage() {
                         {formatMoney(plan.actual_amount)}
                       </td>
                       <td className="px-6 py-3 space-x-2">
-                        <button
-                          onClick={() => handleEditPlan(plan)}
-                          className="text-sm px-2 py-1 bg-blue-500/15 text-blue-300 rounded hover:bg-blue-500/25"
-                        >
-                          Редакт.
-                        </button>
-                        <button
-                          onClick={() => setDeleteConfirm(plan.id)}
-                          className="text-sm px-2 py-1 bg-rose-500/15 text-rose-300 rounded hover:bg-rose-500/25"
-                        >
-                          Удалить
-                        </button>
+                        {summary?.is_closed ? <span className="text-xs text-slate-500">Период закрыт</span> : <>
+                          <button
+                            onClick={() => handleEditPlan(plan)}
+                            className="text-sm px-2 py-1 bg-blue-500/15 text-blue-300 rounded hover:bg-blue-500/25"
+                          >
+                            Редакт.
+                          </button>
+                          <button
+                            onClick={() => setDeleteConfirm(plan.id)}
+                            className="text-sm px-2 py-1 bg-rose-500/15 text-rose-300 rounded hover:bg-rose-500/25"
+                          >
+                            Удалить
+                          </button>
+                        </>}
                       </td>
                     </tr>
                   ))}
@@ -334,6 +401,61 @@ export function PlansPage() {
                 className="px-4 py-2 bg-rose-600 text-white rounded-lg font-medium hover:bg-rose-500"
               >
                 Удалить
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showCloseDialog && readiness && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="card w-full max-w-lg">
+            <h3 className="text-lg font-bold text-slate-100 mb-1">
+              Закрыть {currentMonth.toLocaleDateString('ru-RU', { year: 'numeric', month: 'long' })}?
+            </h3>
+            <p className="text-sm text-slate-400 mb-5">После закрытия планы и операции этого периода нельзя будет изменить.</p>
+
+            <div className="space-y-2 mb-5">
+              {[
+                ['Зарплаты рассчитаны', readiness.missing_salaries === 0, readiness.missing_salaries],
+                ['Зарплаты оплачены', readiness.unpaid_salaries === 0, readiness.unpaid_salaries],
+                ['Все операции сверены с бюджетом', readiness.unreconciled_count === 0, readiness.unreconciled_count],
+                ['Документы завершены', readiness.pending_documents === 0, readiness.pending_documents],
+              ].map(([label, ok, count]) => (
+                <div key={String(label)} className="flex items-center justify-between rounded-lg bg-slate-800/60 px-3 py-2">
+                  <span className="text-sm text-slate-300">{ok ? '✓' : '!'} {label}</span>
+                  <span className={`text-sm font-semibold ${ok ? 'text-emerald-300' : 'text-amber-300'}`}>
+                    {ok ? 'Готово' : `${count} шт.`}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <label className="flex items-center gap-3 text-sm text-slate-300 mb-4">
+              <input type="checkbox" checked={carryForward} onChange={(e) => setCarryForward(e.target.checked)} />
+              Перенести фактические суммы как план следующего месяца
+            </label>
+            <textarea
+              value={closeNotes}
+              onChange={(e) => setCloseNotes(e.target.value)}
+              placeholder="Комментарий к закрытию (необязательно)"
+              rows={3}
+              className="w-full px-3 py-2.5 mb-5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-100 focus:outline-none focus:border-blue-500"
+            />
+
+            {!readiness.can_close && (
+              <p className="text-sm text-amber-300 mb-4">Сначала устраните пункты, отмеченные предупреждением.</p>
+            )}
+            <div className="flex gap-3 justify-end">
+              <button onClick={() => setShowCloseDialog(false)} className="px-4 py-2 bg-slate-800 text-slate-300 border border-slate-700 rounded-lg">
+                Отмена
+              </button>
+              <button
+                onClick={handleClosePeriod}
+                disabled={!readiness.can_close || closing}
+                className="px-4 py-2 bg-emerald-600 text-white rounded-lg font-medium disabled:opacity-40"
+              >
+                {closing ? 'Закрытие...' : 'Подтвердить закрытие'}
               </button>
             </div>
           </div>

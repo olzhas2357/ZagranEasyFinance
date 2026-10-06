@@ -5,6 +5,10 @@ import type { Plan, CreatePlanRequest, UpdatePlanRequest, PlanType, PlanSummary 
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
+function toLocalDate(value: Date): string {
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+}
+
 class PlansApiClient {
   private client: AxiosInstance;
 
@@ -57,7 +61,7 @@ class PlansApiClient {
     const params: Record<string, string | number> = {};
 
     if (month) {
-      const dateStr = typeof month === 'string' ? month : month.toISOString().split('T')[0];
+      const dateStr = typeof month === 'string' ? month : toLocalDate(month);
       params.month = dateStr;
     }
 
@@ -100,7 +104,7 @@ class PlansApiClient {
    * Get plan summary for a specific month
    */
   async getPlanSummary(month: string | Date): Promise<PlanSummary> {
-    const dateStr = typeof month === 'string' ? month : month.toISOString().split('T')[0];
+    const dateStr = typeof month === 'string' ? month : toLocalDate(month);
     const response = await this.client.get<PlanSummary>(`/summary/${dateStr}`);
     return response.data;
   }

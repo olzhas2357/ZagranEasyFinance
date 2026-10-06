@@ -26,7 +26,7 @@ const NAV = [
 	{ to: '/timesheets', icon: CalendarRange, label: 'Рабочее время', resource: 'timesheets' },
 	{ to: '/plans', icon: CalendarRange, label: 'План и контроль', resource: 'plans' },
 	{ to: '/documents', icon: FileText, label: 'Документы', resource: 'documents' },
-	{ to: '/month-closure', icon: LockKeyhole, label: 'Закрытие месяца', resource: 'month_closures' },
+	{ to: '/month-closure', icon: LockKeyhole, label: 'История закрытий', resource: 'month_closures' },
 ]
 
 const ROLE_LABELS: Record<string, string> = {

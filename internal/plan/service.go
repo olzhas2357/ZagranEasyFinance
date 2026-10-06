@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -79,9 +80,19 @@ func (s *service) CreatePlan(ctx context.Context, userID int, req *CreatePlanReq
 	if req.Month.IsZero() {
 		req.Month = time.Now()
 	}
+	req.Month = time.Date(req.Month.Year(), req.Month.Month(), 1, 0, 0, 0, 0, time.UTC)
 
 	if err := s.checkMonthOpen(ctx, userID, req.Month); err != nil {
 		return nil, err
+	}
+	existingPlans, err := s.repo.GetPlansByMonth(ctx, userID, req.Month)
+	if err != nil {
+		return nil, err
+	}
+	for _, existing := range existingPlans {
+		if existing.Type == req.Type && strings.EqualFold(strings.TrimSpace(existing.Category), strings.TrimSpace(req.Category)) {
+			return nil, validationErrorf("a budget category with this type already exists for the month")
+		}
 	}
 
 	plan, err := s.repo.CreatePlan(ctx, userID, req)
@@ -133,6 +144,8 @@ func (s *service) UpdatePlan(ctx context.Context, userID int, id int, req *Updat
 		return nil, err
 	}
 	if req.Month != nil {
+		normalized := time.Date(req.Month.Year(), req.Month.Month(), 1, 0, 0, 0, 0, time.UTC)
+		req.Month = &normalized
 		if err := s.checkMonthOpen(ctx, userID, *req.Month); err != nil {
 			return nil, err
 		}
@@ -143,8 +156,28 @@ func (s *service) UpdatePlan(ctx context.Context, userID int, id int, req *Updat
 		return nil, validationErrorf("planned amount must be greater than 0")
 	}
 
-	if req.ActualAmount != nil && *req.ActualAmount < 0 {
-		return nil, validationErrorf("actual amount cannot be negative")
+	// Actual amounts are derived from transactions and cannot be edited manually.
+	req.ActualAmount = nil
+	targetMonth := existing.Month
+	if req.Month != nil {
+		targetMonth = *req.Month
+	}
+	targetType := existing.Type
+	if req.Type != nil {
+		targetType = *req.Type
+	}
+	targetCategory := existing.Category
+	if req.Category != nil {
+		targetCategory = *req.Category
+	}
+	monthPlans, err := s.repo.GetPlansByMonth(ctx, userID, targetMonth)
+	if err != nil {
+		return nil, err
+	}
+	for _, candidate := range monthPlans {
+		if candidate.ID != id && candidate.Type == targetType && strings.EqualFold(strings.TrimSpace(candidate.Category), strings.TrimSpace(targetCategory)) {
+			return nil, validationErrorf("a budget category with this type already exists for the month")
+		}
 	}
 
 	plan, err := s.repo.UpdatePlan(ctx, id, userID, req)

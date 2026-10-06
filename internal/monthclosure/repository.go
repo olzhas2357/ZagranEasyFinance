@@ -22,6 +22,8 @@ type Repository interface {
 	IsMonthClosed(ctx context.Context, userID int, month time.Time) (bool, error)
 	GetTransactionTotals(ctx context.Context, userID int, month time.Time) (float64, float64, error)
 	GetPayrollReadiness(ctx context.Context, userID int, month time.Time) (int, int, error)
+	GetMonthReadiness(ctx context.Context, userID int, month time.Time) (*MonthReadiness, error)
+	ClosePeriod(ctx context.Context, userID int, month time.Time, notes string, carryForward bool) (*MonthClosure, error)
 }
 
 func (r *repository) GetTransactionTotals(ctx context.Context, userID int, month time.Time) (float64, float64, error) {
@@ -46,6 +48,171 @@ func (r *repository) GetPayrollReadiness(ctx context.Context, userID int, month 
 		WHERE e.user_id=$1 AND e.status='active'
 		  AND (e.hire_date IS NULL OR e.hire_date < ($2::date + INTERVAL '1 month'))`, userID, month).Scan(&missing, &unpaid)
 	return missing, unpaid, err
+}
+
+func (r *repository) GetMonthReadiness(ctx context.Context, userID int, month time.Time) (*MonthReadiness, error) {
+	readiness := &MonthReadiness{Month: month.Format("2006-01")}
+	err := r.db.QueryRow(ctx, `
+		SELECT
+		  (SELECT COUNT(*) FILTER (WHERE s.id IS NULL)
+		   FROM employees e LEFT JOIN salaries s
+		     ON s.employee_id=e.id AND s.user_id=e.user_id AND s.month=$2::date
+		   WHERE e.user_id=$1 AND e.status='active'
+		     AND (e.hire_date IS NULL OR e.hire_date < ($2::date+INTERVAL '1 month'))),
+		  (SELECT COUNT(*) FILTER (WHERE s.id IS NOT NULL AND s.status<>'paid')
+		   FROM employees e LEFT JOIN salaries s
+		     ON s.employee_id=e.id AND s.user_id=e.user_id AND s.month=$2::date
+		   WHERE e.user_id=$1 AND e.status='active'
+		     AND (e.hire_date IS NULL OR e.hire_date < ($2::date+INTERVAL '1 month'))),
+		  (SELECT COUNT(*) FROM transactions t
+		   WHERE t.user_id=$1 AND t.date >= $2::date AND t.date < ($2::date+INTERVAL '1 month')
+		     AND NOT EXISTS (
+		       SELECT 1 FROM plans p WHERE p.user_id=t.user_id AND p.type=t.type
+		         AND DATE_TRUNC('month',p.month)=DATE_TRUNC('month',$2::date)
+		         AND LOWER(TRIM(p.category))=LOWER(TRIM(t.category))
+		     )),
+		  (SELECT COALESCE(SUM(t.amount),0) FROM transactions t
+		   WHERE t.user_id=$1 AND t.date >= $2::date AND t.date < ($2::date+INTERVAL '1 month')
+		     AND NOT EXISTS (
+		       SELECT 1 FROM plans p WHERE p.user_id=t.user_id AND p.type=t.type
+		         AND DATE_TRUNC('month',p.month)=DATE_TRUNC('month',$2::date)
+		         AND LOWER(TRIM(p.category))=LOWER(TRIM(t.category))
+		     )),
+		  (SELECT COUNT(*) FROM documents d WHERE d.user_id=$1
+		   AND d.date >= $2::date AND d.date < ($2::date+INTERVAL '1 month')
+		   AND d.status IN ('draft','sent')),
+		  (SELECT COUNT(*) FROM transactions WHERE user_id=$1 AND date >= $2::date AND date < ($2::date+INTERVAL '1 month')),
+		  (SELECT COUNT(*) FROM plans WHERE user_id=$1 AND DATE_TRUNC('month',month)=DATE_TRUNC('month',$2::date)),
+		  EXISTS(SELECT 1 FROM month_closures WHERE user_id=$1 AND month=TO_CHAR($2::date,'YYYY-MM') AND status='closed')
+	`, userID, month).Scan(
+		&readiness.MissingSalaries, &readiness.UnpaidSalaries,
+		&readiness.UnreconciledCount, &readiness.UnreconciledAmount,
+		&readiness.PendingDocuments, &readiness.TransactionCount, &readiness.PlanCount, &readiness.IsClosed,
+	)
+	if err != nil {
+		return nil, err
+	}
+	readiness.CanClose = !readiness.IsClosed && readiness.MissingSalaries == 0 &&
+		readiness.UnpaidSalaries == 0 && readiness.UnreconciledCount == 0 && readiness.PendingDocuments == 0
+	return readiness, nil
+}
+
+// ClosePeriod validates and closes a month in one database transaction. When requested,
+// realized category totals are copied into empty categories of the following month.
+func (r *repository) ClosePeriod(ctx context.Context, userID int, month time.Time, notes string, carryForward bool) (*MonthClosure, error) {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	// Serialize closing the same account/month even when two requests arrive together.
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1,$2)`, userID, month.Year()*100+int(month.Month())); err != nil {
+		return nil, err
+	}
+
+	var alreadyClosed bool
+	err = tx.QueryRow(ctx, `SELECT EXISTS(
+		SELECT 1 FROM month_closures WHERE user_id=$1 AND month=$2 AND status='closed'
+	)`, userID, month.Format("2006-01")).Scan(&alreadyClosed)
+	if err != nil {
+		return nil, err
+	}
+	if alreadyClosed {
+		return nil, fmt.Errorf("month %s is already closed", month.Format("2006-01"))
+	}
+
+	var missingSalaries, unpaidSalaries, unreconciled, pendingDocuments int
+	err = tx.QueryRow(ctx, `SELECT
+		(SELECT COUNT(*) FILTER (WHERE s.id IS NULL)
+		 FROM employees e LEFT JOIN salaries s ON s.employee_id=e.id AND s.user_id=e.user_id AND s.month=$2::date
+		 WHERE e.user_id=$1 AND e.status='active' AND (e.hire_date IS NULL OR e.hire_date < ($2::date+INTERVAL '1 month'))),
+		(SELECT COUNT(*) FILTER (WHERE s.id IS NOT NULL AND s.status<>'paid')
+		 FROM employees e LEFT JOIN salaries s ON s.employee_id=e.id AND s.user_id=e.user_id AND s.month=$2::date
+		 WHERE e.user_id=$1 AND e.status='active' AND (e.hire_date IS NULL OR e.hire_date < ($2::date+INTERVAL '1 month'))),
+		(SELECT COUNT(*) FROM transactions t
+		 WHERE t.user_id=$1 AND t.date >= $2::date AND t.date < ($2::date+INTERVAL '1 month')
+		   AND NOT EXISTS (SELECT 1 FROM plans p WHERE p.user_id=t.user_id AND p.type=t.type
+		     AND DATE_TRUNC('month',p.month)=DATE_TRUNC('month',$2::date)
+		     AND LOWER(TRIM(p.category))=LOWER(TRIM(t.category)))),
+		(SELECT COUNT(*) FROM documents d WHERE d.user_id=$1
+		 AND d.date >= $2::date AND d.date < ($2::date+INTERVAL '1 month')
+		 AND d.status IN ('draft','sent'))
+	`, userID, month).Scan(&missingSalaries, &unpaidSalaries, &unreconciled, &pendingDocuments)
+	if err != nil {
+		return nil, err
+	}
+	if missingSalaries > 0 || unpaidSalaries > 0 || unreconciled > 0 || pendingDocuments > 0 {
+		return nil, fmt.Errorf("month is not ready: missing salaries %d, unpaid salaries %d, unreconciled operations %d, pending documents %d", missingSalaries, unpaidSalaries, unreconciled, pendingDocuments)
+	}
+
+	var totalIncome, totalExpense float64
+	err = tx.QueryRow(ctx, `SELECT
+		COALESCE(SUM(amount) FILTER (WHERE type='income'),0),
+		COALESCE(SUM(amount) FILTER (WHERE type='expense'),0)
+		FROM transactions WHERE user_id=$1 AND date >= $2::date AND date < ($2::date+INTERVAL '1 month')`,
+		userID, month).Scan(&totalIncome, &totalExpense)
+	if err != nil {
+		return nil, err
+	}
+
+	mc := &MonthClosure{}
+	var closedBy sql.NullInt64
+	var closedAt sql.NullTime
+	err = tx.QueryRow(ctx, `
+		INSERT INTO month_closures(user_id,month,year,status,total_income,total_expense,net_result,closed_by,closed_at,notes)
+		VALUES($1,$2,$3,'closed',$4,$5,$4-$5,$1,NOW(),$6)
+		ON CONFLICT(user_id,month) DO UPDATE SET
+		  year=EXCLUDED.year,status='closed',total_income=EXCLUDED.total_income,
+		  total_expense=EXCLUDED.total_expense,net_result=EXCLUDED.net_result,
+		  closed_by=EXCLUDED.closed_by,closed_at=EXCLUDED.closed_at,notes=EXCLUDED.notes,updated_at=NOW()
+		RETURNING id,user_id,month,year,status,total_income,total_expense,net_result,closed_by,closed_at,notes,created_at,updated_at
+	`, userID, month.Format("2006-01"), month.Year(), totalIncome, totalExpense, notes).Scan(
+		&mc.ID, &mc.UserID, &mc.Month, &mc.Year, &mc.Status,
+		&mc.TotalIncome, &mc.TotalExpense, &mc.NetResult,
+		&closedBy, &closedAt, &mc.Notes, &mc.CreatedAt, &mc.UpdatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if closedBy.Valid {
+		mc.ClosedBy = int(closedBy.Int64)
+	}
+	if closedAt.Valid {
+		mc.ClosedAt = &closedAt.Time
+	}
+
+	if carryForward {
+		nextMonth := month.AddDate(0, 1, 0)
+		_, err = tx.Exec(ctx, `
+			WITH plan_categories AS (
+			  SELECT type,LOWER(TRIM(category)) category_key,MIN(category) category
+			  FROM plans WHERE user_id=$1 AND DATE_TRUNC('month',month)=DATE_TRUNC('month',$2::date)
+			  GROUP BY type,LOWER(TRIM(category))
+			), realized AS (
+			  SELECT p.type,p.category,SUM(t.amount) amount
+			  FROM plan_categories p JOIN transactions t ON t.user_id=$1 AND t.type=p.type
+			    AND LOWER(TRIM(t.category))=p.category_key
+			    AND t.date >= $2::date AND t.date < ($2::date+INTERVAL '1 month')
+			  GROUP BY p.type,p.category
+			)
+			INSERT INTO plans(user_id,month,type,category,planned_amount,actual_amount,comments)
+			SELECT $1,$3::date,r.type,r.category,r.amount,0,$4 FROM realized r
+			WHERE r.amount>0 AND NOT EXISTS(
+			  SELECT 1 FROM plans p WHERE p.user_id=$1 AND p.type=r.type
+			    AND DATE_TRUNC('month',p.month)=DATE_TRUNC('month',$3::date)
+			    AND LOWER(TRIM(p.category))=LOWER(TRIM(r.category))
+			)
+		`, userID, month, nextMonth, fmt.Sprintf("Перенесено из закрытия %s", month.Format("2006-01")))
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	if err = tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return mc, nil
 }
 
 // repository implements Repository

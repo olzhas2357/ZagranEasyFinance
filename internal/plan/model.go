@@ -82,12 +82,17 @@ type PlanFilter struct {
 
 // PlanSummary represents aggregated plan data
 type PlanSummary struct {
-	Month          time.Time         `json:"month"`
-	IncomeTotal    float64           `json:"income_total"`
-	ExpenseTotal   float64           `json:"expense_total"`
-	BalancePlanned float64           `json:"balance_planned"`
-	BalanceActual  float64           `json:"balance_actual"`
-	Categories     []CategorySummary `json:"categories"`
+	Month              time.Time         `json:"month"`
+	IncomeTotal        float64           `json:"income_total"`
+	IncomeActual       float64           `json:"income_actual"`
+	ExpenseTotal       float64           `json:"expense_total"`
+	ExpenseActual      float64           `json:"expense_actual"`
+	BalancePlanned     float64           `json:"balance_planned"`
+	BalanceActual      float64           `json:"balance_actual"`
+	UnreconciledCount  int               `json:"unreconciled_count"`
+	UnreconciledAmount float64           `json:"unreconciled_amount"`
+	IsClosed           bool              `json:"is_closed"`
+	Categories         []CategorySummary `json:"categories"`
 }
 
 // CategorySummary represents summary by category

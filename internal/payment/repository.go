@@ -115,6 +115,15 @@ func (r *Repository) RecordPayment(ctx context.Context, userID, installmentID in
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
+	var periodClosed bool
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(
+		SELECT 1 FROM month_closures WHERE user_id=$1 AND month=TO_CHAR($2::date,'YYYY-MM') AND status='closed'
+	)`, userID, paidAt).Scan(&periodClosed); err != nil {
+		return nil, err
+	}
+	if periodClosed {
+		return nil, fmt.Errorf("финансовый период закрыт: оплату нельзя добавить задним числом")
+	}
 
 	var clientID int
 	var clientName string

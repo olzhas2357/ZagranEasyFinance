@@ -40,6 +40,27 @@ type CloseMonthRequest struct {
 	Notes string `json:"notes"`
 }
 
+// ClosePeriodRequest closes a selected month directly from Plan & Control.
+type ClosePeriodRequest struct {
+	Month        string `json:"month"`
+	Notes        string `json:"notes"`
+	CarryForward bool   `json:"carry_forward"`
+}
+
+// MonthReadiness describes everything that must be resolved before closing a period.
+type MonthReadiness struct {
+	Month              string  `json:"month"`
+	MissingSalaries    int     `json:"missing_salaries"`
+	UnpaidSalaries     int     `json:"unpaid_salaries"`
+	UnreconciledCount  int     `json:"unreconciled_count"`
+	UnreconciledAmount float64 `json:"unreconciled_amount"`
+	PendingDocuments   int     `json:"pending_documents"`
+	TransactionCount   int     `json:"transaction_count"`
+	PlanCount          int     `json:"plan_count"`
+	IsClosed           bool    `json:"is_closed"`
+	CanClose           bool    `json:"can_close"`
+}
+
 // UpdateMonthClosureRequest is the request payload for updating a month closure
 type UpdateMonthClosureRequest struct {
 	Notes  *string `json:"notes"`

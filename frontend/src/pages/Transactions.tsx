@@ -6,6 +6,7 @@ import { Plus, Trash2, Pencil, Loader2, ChevronLeft, ChevronRight } from 'lucide
 import { format } from 'date-fns'
 import { clientsApi } from '../api/clientsApi'
 import { useAuth } from '../context/AuthContext'
+import { useSearchParams } from 'react-router-dom'
 
 function fmt(n: number) {
   return new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT' }).format(n)
@@ -32,11 +33,17 @@ const emptyForm: TxFormData = {
 }
 
 export default function Transactions() {
+  const [searchParams] = useSearchParams()
   const { user } = useAuth()
   const isManager = user?.role === 'manager'
   const qc = useQueryClient()
   const [page, setPage] = useState(1)
-  const [filter, setFilter] = useState({ type: '', category: '', date_from: '', date_to: '' })
+  const [filter, setFilter] = useState(() => ({
+    type: searchParams.get('type') || '',
+    category: searchParams.get('category') || '',
+    date_from: searchParams.get('date_from') || '',
+    date_to: searchParams.get('date_to') || '',
+  }))
   const [showModal, setShowModal] = useState(false)
   const [editTx, setEditTx] = useState<Transaction | null>(null)
   const [form, setForm] = useState<TxFormData>(emptyForm)

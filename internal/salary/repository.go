@@ -219,6 +219,15 @@ func (r *repository) MarkAsPaid(ctx context.Context, id, userID int) (*Salary, e
 		return nil, fmt.Errorf("salary must be approved before payment")
 	}
 	paymentDate := month.AddDate(0, 1, -1)
+	var periodClosed bool
+	if err = tx.QueryRow(ctx, `SELECT EXISTS(
+		SELECT 1 FROM month_closures WHERE user_id=$1 AND month=TO_CHAR($2::date,'YYYY-MM') AND status='closed'
+	)`, userID, paymentDate).Scan(&periodClosed); err != nil {
+		return nil, err
+	}
+	if periodClosed {
+		return nil, fmt.Errorf("financial period is closed and salary payment cannot be changed")
+	}
 	err = tx.QueryRow(ctx, `INSERT INTO transactions(user_id,amount,type,category,description,date,source)
 		VALUES($1,$2,'expense','Зарплата',$3,$4,'manual') RETURNING id`,
 		userID, total, fmt.Sprintf("Зарплата %s за %s", employeeName, month.Format("01.2006")), paymentDate).Scan(&transactionID)

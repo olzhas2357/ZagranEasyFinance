@@ -59,9 +59,14 @@ export interface CategorySummary {
 export interface PlanSummary {
   month: string | Date;
   income_total: number;
+  income_actual: number;
   expense_total: number;
+  expense_actual: number;
   balance_planned: number;
   balance_actual: number;
+  unreconciled_count: number;
+  unreconciled_amount: number;
+  is_closed: boolean;
   categories: CategorySummary[];
 }
 
