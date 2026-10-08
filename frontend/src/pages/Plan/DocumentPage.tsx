@@ -6,8 +6,11 @@ import { documentsApi } from '../../api/documentsApi';
 import { clientsApi } from '../../api/clientsApi';
 import { DocumentForm } from '../../components/DocumentsForm';
 import type { Client } from '../../types/client';
+import { useAuth } from '../../context/AuthContext';
+import { formatMoney as formatCurrency } from '../../utils/currency';
 
 export function DocumentsPage() {
+  const { user } = useAuth();
   const [documents, setDocuments] = useState<DocumentResponse[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(false);
@@ -135,8 +138,7 @@ export function DocumentsPage() {
     }
   };
 
-  const formatMoney = (value: number) =>
-    new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT', maximumFractionDigits: 2 }).format(value);
+  const formatMoney = (value: number) => formatCurrency(value, user?.base_currency_code || 'KZT', 2);
 
   const inputClass =
     'w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg text-sm text-slate-200 focus:outline-none focus:border-blue-500';

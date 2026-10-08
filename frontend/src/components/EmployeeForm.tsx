@@ -11,6 +11,7 @@ import {
 } from '../types/employee';
 import { employeesApi } from '../api/employeesApi';
 import { useAuth } from '../context/AuthContext';
+import { currencySymbol } from '../utils/currency';
 
 interface EmployeeFormProps {
   employee?: Employee;
@@ -19,7 +20,7 @@ interface EmployeeFormProps {
 }
 
 export function EmployeeForm({ employee, onSuccess, onCancel }: EmployeeFormProps) {
-	const { user } = useAuth();
+  const { user } = useAuth();
 	const canEditFixedSalary = user?.role === 'owner' || user?.role === 'admin' || user?.role === 'director';
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -190,7 +191,7 @@ export function EmployeeForm({ employee, onSuccess, onCancel }: EmployeeFormProp
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-2">
-            Зарплата по умолчанию (₸)
+            Зарплата по умолчанию ({currencySymbol(user?.base_currency_code || 'KZT')})
           </label>
           <input
             type="number"

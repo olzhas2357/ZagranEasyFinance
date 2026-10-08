@@ -39,9 +39,29 @@ const salaryColumns = `id, user_id, employee_id, month, base_salary, client_paym
 	       bonus, deductions, total_salary, pension_rate, pension_contribution,
 	       income_tax_rate, income_tax, medical_rate, medical_contribution, statutory_deductions,
 	       social_rate, social_contribution, net_salary, employer_cost,
+	       calculation_country_code,currency_code,deduction_policy_version,
 	       planned_hours,worked_hours,missing_hours,overtime_hours,status,created_at,updated_at`
 
 func applyStatutoryContributions(s *Salary) {
+	applyStatutoryContributionsForCountry(s, "KZ")
+}
+
+func applyStatutoryContributionsForCountry(s *Salary, countryCode string) {
+	if countryCode == "KG" {
+		s.PensionRate = 0
+		s.PensionContribution = 0
+		s.IncomeTaxRate = 0
+		s.IncomeTax = 0
+		s.MedicalRate = 0
+		s.MedicalContribution = 0
+		s.StatutoryDeductions = 0
+		s.SocialRate = 0
+		s.SocialContribution = 0
+		s.NetSalary = s.TotalSalary
+		s.EmployerCost = s.TotalSalary
+		s.DeductionPolicy = "KG-NOT-CONFIGURED"
+		return
+	}
 	const minimumSalary = 85000.0
 	s.PensionRate = 10
 	s.IncomeTaxRate = 10
@@ -62,6 +82,14 @@ func applyStatutoryContributions(s *Salary) {
 	s.SocialContribution = math.Round(socialBase*(s.SocialRate/100)*100) / 100
 	s.NetSalary = s.TotalSalary - s.StatutoryDeductions
 	s.EmployerCost = s.TotalSalary + s.SocialContribution
+	s.DeductionPolicy = "KZ-2025"
+}
+
+func (r *repository) companyAccountingSettings(ctx context.Context, userID int) (string, string, error) {
+	var country, currency string
+	err := r.db.QueryRow(ctx, `SELECT c.country_code,c.base_currency_code FROM users u JOIN companies c ON c.id=u.company_id WHERE u.id=$1`, userID).
+		Scan(&country, &currency)
+	return country, currency, err
 }
 
 func scanSalary(row pgx.Row) (*Salary, error) {
@@ -72,6 +100,7 @@ func scanSalary(row pgx.Row) (*Salary, error) {
 		&s.PensionRate, &s.PensionContribution,
 		&s.IncomeTaxRate, &s.IncomeTax, &s.MedicalRate, &s.MedicalContribution, &s.StatutoryDeductions,
 		&s.SocialRate, &s.SocialContribution, &s.NetSalary, &s.EmployerCost,
+		&s.CalculationCountry, &s.CurrencyCode, &s.DeductionPolicy,
 		&s.PlannedHours, &s.WorkedHours, &s.MissingHours, &s.OvertimeHours,
 		&s.Status, &s.CreatedAt, &s.UpdatedAt,
 	)
@@ -80,23 +109,29 @@ func scanSalary(row pgx.Row) (*Salary, error) {
 
 // CreateSalary creates a new salary record
 func (r *repository) CreateSalary(ctx context.Context, userID int, s *Salary) (*Salary, error) {
-	applyStatutoryContributions(s)
+	country, currency, err := r.companyAccountingSettings(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load company accounting settings: %w", err)
+	}
+	s.CalculationCountry, s.CurrencyCode = country, currency
+	applyStatutoryContributionsForCountry(s, country)
 	s.UserID = userID
 	s.CreatedAt = time.Now()
 	s.UpdatedAt = time.Now()
 
 	query := `
 		INSERT INTO salaries (user_id, employee_id, month, base_salary, client_payments,
-		                      bonus,deductions,total_salary,pension_rate,pension_contribution,income_tax_rate,income_tax,medical_rate,medical_contribution,statutory_deductions,social_rate,social_contribution,net_salary,employer_cost,planned_hours,worked_hours,missing_hours,overtime_hours,status,created_at,updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)
+		                      bonus,deductions,total_salary,pension_rate,pension_contribution,income_tax_rate,income_tax,medical_rate,medical_contribution,statutory_deductions,social_rate,social_contribution,net_salary,employer_cost,calculation_country_code,currency_code,deduction_policy_version,planned_hours,worked_hours,missing_hours,overtime_hours,status,created_at,updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29)
 		RETURNING id
 	`
 
-	err := r.db.QueryRow(ctx, query,
+	err = r.db.QueryRow(ctx, query,
 		s.UserID, s.EmployeeID, s.Month, s.BaseSalary, s.ClientPayments,
 		s.Bonus, s.Deductions, s.TotalSalary, s.PensionRate, s.PensionContribution,
 		s.IncomeTaxRate, s.IncomeTax, s.MedicalRate, s.MedicalContribution, s.StatutoryDeductions,
 		s.SocialRate, s.SocialContribution, s.NetSalary, s.EmployerCost,
+		s.CalculationCountry, s.CurrencyCode, s.DeductionPolicy,
 		s.PlannedHours, s.WorkedHours, s.MissingHours, s.OvertimeHours, s.Status, s.CreatedAt, s.UpdatedAt,
 	).Scan(&s.ID)
 
@@ -109,15 +144,20 @@ func (r *repository) CreateSalary(ctx context.Context, userID int, s *Salary) (*
 
 // UpsertSalary creates or updates a salary record for (user_id, employee_id, month)
 func (r *repository) UpsertSalary(ctx context.Context, userID int, s *Salary) (*Salary, error) {
-	applyStatutoryContributions(s)
+	country, currency, err := r.companyAccountingSettings(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load company accounting settings: %w", err)
+	}
+	s.CalculationCountry, s.CurrencyCode = country, currency
+	applyStatutoryContributionsForCountry(s, country)
 	s.UserID = userID
 	now := time.Now()
 	s.UpdatedAt = now
 
 	query := `
 		INSERT INTO salaries (user_id, employee_id, month, base_salary, client_payments,
-		                      bonus,deductions,total_salary,pension_rate,pension_contribution,income_tax_rate,income_tax,medical_rate,medical_contribution,statutory_deductions,social_rate,social_contribution,net_salary,employer_cost,planned_hours,worked_hours,missing_hours,overtime_hours,status,created_at,updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$25)
+		                      bonus,deductions,total_salary,pension_rate,pension_contribution,income_tax_rate,income_tax,medical_rate,medical_contribution,statutory_deductions,social_rate,social_contribution,net_salary,employer_cost,calculation_country_code,currency_code,deduction_policy_version,planned_hours,worked_hours,missing_hours,overtime_hours,status,created_at,updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$28)
 		ON CONFLICT (user_id, employee_id, month)
 		DO UPDATE SET
 			base_salary = EXCLUDED.base_salary,
@@ -131,6 +171,8 @@ func (r *repository) UpsertSalary(ctx context.Context, userID int, s *Salary) (*
 			statutory_deductions=EXCLUDED.statutory_deductions,
 			social_rate=EXCLUDED.social_rate,social_contribution=EXCLUDED.social_contribution,
 			net_salary=EXCLUDED.net_salary,employer_cost=EXCLUDED.employer_cost,
+			calculation_country_code=EXCLUDED.calculation_country_code,currency_code=EXCLUDED.currency_code,
+			deduction_policy_version=EXCLUDED.deduction_policy_version,
 			planned_hours=EXCLUDED.planned_hours,worked_hours=EXCLUDED.worked_hours,
 			missing_hours=EXCLUDED.missing_hours,overtime_hours=EXCLUDED.overtime_hours,
 			updated_at = EXCLUDED.updated_at
@@ -142,6 +184,7 @@ func (r *repository) UpsertSalary(ctx context.Context, userID int, s *Salary) (*
 		s.Bonus, s.Deductions, s.TotalSalary, s.PensionRate, s.PensionContribution,
 		s.IncomeTaxRate, s.IncomeTax, s.MedicalRate, s.MedicalContribution, s.StatutoryDeductions,
 		s.SocialRate, s.SocialContribution, s.NetSalary, s.EmployerCost,
+		s.CalculationCountry, s.CurrencyCode, s.DeductionPolicy,
 		s.PlannedHours, s.WorkedHours, s.MissingHours, s.OvertimeHours, s.Status, now,
 	)
 
@@ -178,8 +221,8 @@ func (r *repository) getSalaryByEmployeeMonth(ctx context.Context, userID, emplo
 func (r *repository) GetManagerCompensation(ctx context.Context, userID, employeeID int, month time.Time) (float64, float64, error) {
 	var payments, commission float64
 	err := r.db.QueryRow(ctx, `
-		SELECT COALESCE(SUM(t.amount),0),
-		       COALESCE(SUM(t.amount * COALESCE(c.commission_percent,m.commission_percent_default) / 100.0),0)
+		SELECT COALESCE(SUM(t.amount_base),0),
+		       COALESCE(SUM(t.amount_base * COALESCE(c.commission_percent,m.commission_percent_default) / 100.0),0)
 		FROM managers m
 		JOIN clients c ON c.responsible_manager_id=m.id AND c.user_id=m.user_id
 		JOIN transactions t ON t.client_id=c.id AND t.user_id=m.user_id AND t.type='income'

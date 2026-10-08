@@ -83,12 +83,22 @@ func (s *Service) UpdateCompanyUser(ctx context.Context, companyID, id int, req 
 	return s.repo.UpdateCompanyUser(ctx, companyID, id, req, hash)
 }
 
-func (s *Service) UpdateCompanyName(ctx context.Context, companyID int, name string) error {
-	name = strings.TrimSpace(name)
+func (s *Service) UpdateCompany(ctx context.Context, companyID int, req CompanyUpdateRequest) error {
+	name := strings.TrimSpace(req.Name)
 	if len(name) < 2 || len(name) > 180 {
 		return errors.New("company name must contain 2 to 180 characters")
 	}
-	return s.repo.UpdateCompanyName(ctx, companyID, name)
+	countryCode := strings.ToUpper(strings.TrimSpace(req.CountryCode))
+	baseCurrency := ""
+	switch countryCode {
+	case "KZ":
+		baseCurrency = "KZT"
+	case "KG":
+		baseCurrency = "KGS"
+	default:
+		return errors.New("country must be KZ or KG")
+	}
+	return s.repo.UpdateCompany(ctx, companyID, name, countryCode, baseCurrency)
 }
 
 func (s *Service) GetByID(ctx context.Context, id int) (*User, error) {

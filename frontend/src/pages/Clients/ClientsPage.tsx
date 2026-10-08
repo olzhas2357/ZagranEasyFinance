@@ -6,10 +6,14 @@ import { clientsApi } from '../../api/clientsApi';
 import { ClientForm } from '../../components/ClientForm';
 import { PaymentSchedule } from '../../components/PaymentSchedule';
 import { paymentsApi, type Installment } from '../../api/paymentsApi';
+import { useAuth } from '../../context/AuthContext';
+import { currencySymbol, formatMoney } from '../../utils/currency';
 
 type ViewMode = 'table' | 'kanban';
 
 export default function ClientsPage() {
+  const { user } = useAuth();
+  const baseCurrency = user?.base_currency_code || 'KZT';
   const [clients, setClients] = useState<Client[]>([]);
   const [kanbanBoard, setKanbanBoard] = useState<KanbanBoard | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('table');
@@ -159,7 +163,7 @@ export default function ClientsPage() {
         <div className="space-y-2">
           {upcomingPayments.slice(0, 5).map((payment) => <div key={payment.id} className="flex flex-wrap justify-between gap-2 text-sm">
             <span className={payment.status === 'overdue' ? 'text-rose-300' : 'text-slate-300'}>{payment.client_name} — {new Date(payment.due_date).toLocaleDateString('ru-RU')}</span>
-            <span className="font-medium">{(payment.amount-payment.paid_amount).toLocaleString('ru-RU')} ₸</span>
+            <span className="font-medium">{formatMoney(payment.amount-payment.paid_amount, baseCurrency)}</span>
           </div>)}
         </div>
       </div>}
@@ -175,7 +179,7 @@ export default function ClientsPage() {
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">ФИО</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Услуга</th>
-                <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Сумма (₸)</th>
+                <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Сумма ({currencySymbol(baseCurrency)})</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Статус</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Email</th>
                 <th className="px-6 py-3 text-left text-xs font-semibold text-slate-400">Чек</th>
@@ -304,6 +308,8 @@ function FunnelKanban({
   receipts: Record<number, string>;
   onDownloadReceipt: (clientId: number) => void;
 }) {
+  const { user } = useAuth();
+  const baseCurrency = user?.base_currency_code || 'KZT';
   const [draggedClient, setDraggedClient] = useState<Client | null>(null);
   const [boardClients, setBoardClients] = useState<Client[]>(clients);
   const [message, setMessage] = useState<string | null>(null);
@@ -342,7 +348,7 @@ function FunnelKanban({
               {stageClients.map((client) => <div key={client.id} draggable onDragStart={() => setDraggedClient(client)} onClick={() => onEdit(client)} className="bg-slate-800/70 border border-slate-700 p-3 rounded-lg cursor-grab hover:border-blue-500/50 transition-colors">
                 <p className="font-medium text-sm text-slate-200">{client.name}</p>
                 <p className="text-xs text-slate-500">{client.service || 'Без услуги'}</p>
-                <p className="text-xs font-semibold text-blue-300 mt-1">{client.contractAmount?.toLocaleString('ru-RU') || '-'} ₸</p>
+                <p className="text-xs font-semibold text-blue-300 mt-1">{client.contractAmount != null ? formatMoney(client.contractAmount, baseCurrency) : '-'}</p>
                 <button type="button" onClick={(event) => { event.stopPropagation(); onPayments(client); }} className="text-xs text-blue-400 hover:text-blue-300 mt-2 mr-3">Платежи</button>
                 {receipts[client.id] && <button
                   type="button"

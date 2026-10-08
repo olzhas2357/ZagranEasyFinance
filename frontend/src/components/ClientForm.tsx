@@ -3,6 +3,8 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ClientStatus, Funnel, type Client, type CreateClientRequest, type UpdateClientRequest } from '../types/client';
 import { clientsApi } from '../api/clientsApi';
+import { useAuth } from '../context/AuthContext';
+import { currencySymbol } from '../utils/currency';
 import { managersApi, type Manager } from '../api/managersApi';
 
 interface ClientFormProps {
@@ -14,6 +16,7 @@ interface ClientFormProps {
 }
 
 export function ClientForm({ client, onSuccess, onCancel, initialFunnel = Funnel.SALES, initialStageId = 1 }: ClientFormProps) {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [managers, setManagers] = useState<Manager[]>([]);
@@ -201,7 +204,7 @@ export function ClientForm({ client, onSuccess, onCancel, initialFunnel = Funnel
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-1.5">
-            Сумма договора (₸)
+            Сумма договора ({currencySymbol(user?.base_currency_code || 'KZT')})
           </label>
           <input
             type="number"
@@ -214,7 +217,7 @@ export function ClientForm({ client, onSuccess, onCancel, initialFunnel = Funnel
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-1.5">
-            Первоначальный взнос (₸)
+            Первоначальный взнос ({currencySymbol(user?.base_currency_code || 'KZT')})
           </label>
           <input
             type="number"

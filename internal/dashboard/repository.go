@@ -47,7 +47,7 @@ type CashFlowPoint struct {
 
 func (r *Repository) Summary(ctx context.Context, userID int) (Summary, error) {
 	var result Summary
-	err := r.db.QueryRow(ctx, `SELECT COALESCE(SUM(amount) FILTER (WHERE type='income'),0), COALESCE(SUM(amount) FILTER (WHERE type='expense'),0) FROM transactions WHERE user_id=$1`, userID).Scan(&result.TotalIncome, &result.TotalExpenses)
+	err := r.db.QueryRow(ctx, `SELECT COALESCE(SUM(amount_base) FILTER (WHERE type='income'),0), COALESCE(SUM(amount_base) FILTER (WHERE type='expense'),0) FROM transactions WHERE user_id=$1`, userID).Scan(&result.TotalIncome, &result.TotalExpenses)
 	if err != nil {
 		return result, err
 	}
@@ -55,7 +55,7 @@ func (r *Repository) Summary(ctx context.Context, userID int) (Summary, error) {
 		SELECT COUNT(*),
 		       COUNT(*) FILTER (WHERE funnel = 'sales' AND (stage_id = 5 OR status = 'completed')),
 		       COALESCE(SUM(contract_amount) FILTER (WHERE funnel = 'sales' AND (stage_id = 5 OR status = 'completed')), 0),
-		       (SELECT COALESCE(SUM(t.amount), 0) FROM transactions t
+		       (SELECT COALESCE(SUM(t.amount_base), 0) FROM transactions t
 		        WHERE t.user_id = $1 AND t.type = 'income' AND t.client_id IS NOT NULL)
 		FROM clients WHERE user_id = $1`, userID).Scan(
 		&result.TotalClients, &result.CompletedSales, &result.SalesAmount, &result.ClientRevenue)
@@ -70,7 +70,7 @@ func (r *Repository) SalesPerformance(ctx context.Context, userID int) ([]SalesP
 		       COUNT(c.id),
 		       COUNT(c.id) FILTER (WHERE c.funnel = 'sales' AND (c.stage_id = 5 OR c.status = 'completed')),
 		       COALESCE(SUM(c.contract_amount) FILTER (WHERE c.funnel = 'sales' AND (c.stage_id = 5 OR c.status = 'completed')), 0),
-		       COALESCE((SELECT SUM(t.amount)
+		       COALESCE((SELECT SUM(t.amount_base)
 		                 FROM transactions t JOIN clients paid_client ON paid_client.id = t.client_id
 		                 WHERE t.user_id = m.user_id AND t.type = 'income'
 		                   AND paid_client.responsible_manager_id = m.id), 0)
@@ -79,7 +79,7 @@ func (r *Repository) SalesPerformance(ctx context.Context, userID int) ([]SalesP
 		WHERE m.user_id = $1
 		GROUP BY m.id, m.name
 		ORDER BY COUNT(c.id) FILTER (WHERE c.funnel = 'sales' AND (c.stage_id = 5 OR c.status = 'completed')) DESC,
-		         COALESCE((SELECT SUM(t.amount)
+		         COALESCE((SELECT SUM(t.amount_base)
 		                   FROM transactions t JOIN clients paid_client ON paid_client.id = t.client_id
 		                   WHERE t.user_id = m.user_id AND t.type = 'income'
 		                     AND paid_client.responsible_manager_id = m.id), 0) DESC,
@@ -101,7 +101,7 @@ func (r *Repository) SalesPerformance(ctx context.Context, userID int) ([]SalesP
 }
 
 func (r *Repository) Breakdown(ctx context.Context, userID int) ([]Breakdown, error) {
-	rows, err := r.db.Query(ctx, `SELECT category, SUM(amount), COUNT(*) FROM transactions WHERE user_id=$1 AND type='expense' GROUP BY category ORDER BY SUM(amount) DESC`, userID)
+	rows, err := r.db.Query(ctx, `SELECT category, SUM(amount_base), COUNT(*) FROM transactions WHERE user_id=$1 AND type='expense' GROUP BY category ORDER BY SUM(amount_base) DESC`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +125,7 @@ func (r *Repository) Breakdown(ctx context.Context, userID int) ([]Breakdown, er
 }
 
 func (r *Repository) CashFlow(ctx context.Context, userID int) ([]CashFlowPoint, error) {
-	rows, err := r.db.Query(ctx, `SELECT date, COALESCE(SUM(amount) FILTER (WHERE type='income'),0), COALESCE(SUM(amount) FILTER (WHERE type='expense'),0) FROM transactions WHERE user_id=$1 GROUP BY date ORDER BY date`, userID)
+	rows, err := r.db.Query(ctx, `SELECT date, COALESCE(SUM(amount_base) FILTER (WHERE type='income'),0), COALESCE(SUM(amount_base) FILTER (WHERE type='expense'),0) FROM transactions WHERE user_id=$1 GROUP BY date ORDER BY date`, userID)
 	if err != nil {
 		return nil, err
 	}

@@ -14,5 +14,6 @@ export const usersApi = {
   create: async (data: CreateUserData) => (await api.post<CurrentUser>('/users', data)).data,
   update: async (id: number, data: Partial<CreateUserData> & { is_active?: boolean }) =>
     api.patch(`/users/${id}`, data),
-	updateCompany: async (name: string) => api.patch('/company', { name }),
+	updateCompany: async (name: string, country_code: 'KZ' | 'KG') =>
+		api.patch('/company', { name, country_code }),
 }

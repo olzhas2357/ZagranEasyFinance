@@ -2,8 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MonthClosureStatus, type MonthClosureFilter, type MonthClosureResponse } from '../../types/monthclosure';
 import { monthClosureApi } from '../../api/monthClosureApi';
+import { useAuth } from '../../context/AuthContext';
+import { formatMoney as formatCurrency } from '../../utils/currency';
 
 export function MonthClosurePage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [closures, setClosures] = useState<MonthClosureResponse[]>([]);
   const [loading, setLoading] = useState(false);
@@ -31,8 +34,7 @@ export function MonthClosurePage() {
     loadClosures();
   }, [loadClosures]);
 
-  const formatMoney = (value: number) =>
-    new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT', maximumFractionDigits: 0 }).format(value);
+  const formatMoney = (value: number) => formatCurrency(value, user?.base_currency_code || 'KZT', 0);
 
   const formatMonth = (month: string) =>
     new Date(`${month}-01T00:00:00`).toLocaleDateString('ru-RU', { year: 'numeric', month: 'long' });

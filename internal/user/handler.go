@@ -102,7 +102,7 @@ func (h *Handler) UpdateCompany(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request", http.StatusBadRequest)
 		return
 	}
-	if err := h.service.UpdateCompanyName(r.Context(), middleware.GetCompanyID(r.Context()), req.Name); err != nil {
+	if err := h.service.UpdateCompany(r.Context(), middleware.GetCompanyID(r.Context()), req); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}

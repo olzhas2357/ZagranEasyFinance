@@ -4,6 +4,13 @@ export interface Transaction {
   id: number
   user_id: number
   amount: number
+  currency_code: 'KZT' | 'KGS' | 'USD'
+  base_currency_code: 'KZT' | 'KGS'
+  exchange_rate: number
+  exchange_rate_date: string
+  exchange_rate_id?: number
+  amount_base: number
+  rate_source: string
   type: 'income' | 'expense'
   category: string
   description: string
@@ -25,6 +32,8 @@ export interface TransactionFilter {
 
 export interface CreateTransactionData {
   amount: number
+  currency_code: 'KZT' | 'KGS' | 'USD'
+  exchange_rate?: number
   type: 'income' | 'expense'
   category?: string
   description: string

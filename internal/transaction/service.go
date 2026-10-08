@@ -3,12 +3,59 @@ package transaction
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
+	"strings"
 	"time"
 )
 
 type Service struct {
 	repo     *Repository
 	closures ClosureChecker
+}
+
+func supportedCurrency(value string) bool {
+	return value == "KZT" || value == "KGS" || value == "USD"
+}
+
+func (s *Service) applyCurrency(ctx context.Context, t *Transaction, requestedRate *float64) error {
+	baseCurrency, err := s.repo.GetBaseCurrency(ctx, t.UserID)
+	if err != nil {
+		return fmt.Errorf("could not determine company base currency: %w", err)
+	}
+	t.BaseCurrency = baseCurrency
+	t.CurrencyCode = strings.ToUpper(strings.TrimSpace(t.CurrencyCode))
+	if t.CurrencyCode == "" {
+		t.CurrencyCode = baseCurrency
+	}
+	if !supportedCurrency(t.CurrencyCode) {
+		return errors.New("currency must be KZT, KGS or USD")
+	}
+	if t.CurrencyCode == baseCurrency {
+		t.ExchangeRate = 1
+		t.ExchangeRateDate = t.Date
+		t.ExchangeRateID = nil
+		t.RateSource = "base"
+	} else if requestedRate != nil {
+		if *requestedRate <= 0 {
+			return errors.New("exchange_rate must be positive")
+		}
+		t.ExchangeRate = *requestedRate
+		t.ExchangeRateDate = t.Date
+		t.ExchangeRateID = nil
+		t.RateSource = "manual"
+	} else {
+		rate, rateErr := s.repo.GetExchangeRate(ctx, baseCurrency, t.CurrencyCode, t.Date)
+		if rateErr != nil {
+			return fmt.Errorf("exchange rate %s/%s is missing for %s; enter it manually", t.CurrencyCode, baseCurrency, t.Date.Format("2006-01-02"))
+		}
+		t.ExchangeRate = rate.Rate
+		t.ExchangeRateDate = rate.Date
+		t.ExchangeRateID = &rate.ID
+		t.RateSource = rate.Source
+	}
+	t.AmountBase = math.Round(t.Amount*t.ExchangeRate*100) / 100
+	return nil
 }
 
 type ClosureChecker interface {
@@ -70,14 +117,18 @@ func (s *Service) Create(ctx context.Context, userID int, req CreateRequest) (*T
 	}
 
 	t := &Transaction{
-		UserID:      userID,
-		Amount:      req.Amount,
-		Type:        req.Type,
-		Category:    category,
-		Description: req.Description,
-		ClientID:    req.ClientID,
-		Date:        date,
-		Source:      SourceManual,
+		UserID:       userID,
+		Amount:       req.Amount,
+		CurrencyCode: req.CurrencyCode,
+		Type:         req.Type,
+		Category:     category,
+		Description:  req.Description,
+		ClientID:     req.ClientID,
+		Date:         date,
+		Source:       SourceManual,
+	}
+	if err := s.applyCurrency(ctx, t, req.ExchangeRate); err != nil {
+		return nil, err
 	}
 	if err := s.repo.Create(ctx, t); err != nil {
 		return nil, err
@@ -129,6 +180,17 @@ func (s *Service) Update(ctx context.Context, id, userID int, req UpdateRequest)
 			return nil, errors.New("invalid date format, use YYYY-MM-DD")
 		}
 		t.Date = date
+	}
+	rateNeedsRefresh := req.Date != nil || req.CurrencyCode != nil || req.ExchangeRate != nil
+	if req.CurrencyCode != nil {
+		t.CurrencyCode = *req.CurrencyCode
+	}
+	if rateNeedsRefresh {
+		if err := s.applyCurrency(ctx, t, req.ExchangeRate); err != nil {
+			return nil, err
+		}
+	} else {
+		t.AmountBase = math.Round(t.Amount*t.ExchangeRate*100) / 100
 	}
 	if err := s.checkMonthOpen(ctx, userID, t.Date); err != nil {
 		return nil, err

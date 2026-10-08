@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { documentsApi } from '../api/documentsApi';
+import { useAuth } from '../context/AuthContext';
+import { currencySymbol } from '../utils/currency';
 import { clientsApi } from '../api/clientsApi';
 import { DocumentType, type CreateDocumentRequest, type DocumentResponse, type UpdateDocumentRequest } from '../types/document';
 import type { Client } from '../types/client';
@@ -17,6 +19,7 @@ const inputClass =
 const labelClass = 'block text-sm font-medium text-slate-300 mb-1.5';
 
 export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProps) {
+  const { user } = useAuth();
   const [clients, setClients] = useState<Client[]>([]);
   const [clientId, setClientId] = useState<number>(document?.client_id || 0);
   const [type, setType] = useState<DocumentType>(document?.type || DocumentType.INVOICE);
@@ -173,7 +176,7 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
           />
         </div>
         <div>
-          <label className={labelClass}>Сумма (₸) *</label>
+          <label className={labelClass}>Сумма ({currencySymbol(user?.base_currency_code || 'KZT')}) *</label>
           <input
             type="number"
             step="0.01"

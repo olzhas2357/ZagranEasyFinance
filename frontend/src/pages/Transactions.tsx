@@ -7,15 +7,14 @@ import { format } from 'date-fns'
 import { clientsApi } from '../api/clientsApi'
 import { useAuth } from '../context/AuthContext'
 import { useSearchParams } from 'react-router-dom'
-
-function fmt(n: number) {
-  return new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT' }).format(n)
-}
+import { formatMoney } from '../utils/currency'
 
 const CATEGORIES = ['Первоначальная оплата клиента', 'Получено от клиентов', 'Оплата клиента', 'Продажи', 'Услуги', 'Офис', 'Аренда', 'Коммунальные услуги', 'Зарплата', 'Оборудование', 'Маркетинг', 'Транспорт', 'Налоги', 'Прочее']
 
 interface TxFormData {
   amount: string
+  currency_code: 'KZT' | 'KGS' | 'USD'
+  exchange_rate: string
   type: 'income' | 'expense'
   category: string
   description: string
@@ -23,14 +22,16 @@ interface TxFormData {
 	client_id: string
 }
 
-const emptyForm: TxFormData = {
+const emptyForm = (baseCurrency: 'KZT' | 'KGS' = 'KZT'): TxFormData => ({
   amount: '',
+  currency_code: baseCurrency,
+  exchange_rate: '1',
   type: 'expense',
   category: 'Прочее',
   description: '',
   date: new Date().toISOString().slice(0, 10),
 	client_id: '',
-}
+})
 
 export default function Transactions() {
   const [searchParams] = useSearchParams()
@@ -46,7 +47,7 @@ export default function Transactions() {
   }))
   const [showModal, setShowModal] = useState(false)
   const [editTx, setEditTx] = useState<Transaction | null>(null)
-  const [form, setForm] = useState<TxFormData>(emptyForm)
+  const [form, setForm] = useState<TxFormData>(() => emptyForm(user?.base_currency_code))
 	const { data: clients = [] } = useQuery({
 		queryKey: ['clients', 'transaction-payment'],
 		queryFn: () => clientsApi.getClients(),
@@ -68,7 +69,9 @@ export default function Transactions() {
 
   const createMutation = useMutation({
     mutationFn: (d: TxFormData) => transactionsApi.create({
-      amount: parseFloat(d.amount),
+	      amount: parseFloat(d.amount),
+	      currency_code: d.currency_code,
+	      exchange_rate: d.currency_code === user?.base_currency_code ? undefined : parseFloat(d.exchange_rate),
       type: d.type,
       category: d.category,
       description: d.description,
@@ -80,7 +83,9 @@ export default function Transactions() {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, d }: { id: number; d: TxFormData }) => transactionsApi.update(id, {
-      amount: parseFloat(d.amount),
+	      amount: parseFloat(d.amount),
+	      currency_code: d.currency_code,
+	      exchange_rate: d.currency_code === user?.base_currency_code ? undefined : parseFloat(d.exchange_rate),
       type: d.type,
       category: d.category,
       description: d.description,
@@ -95,11 +100,13 @@ export default function Transactions() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['transactions'] }); refreshDashboard() },
   })
 
-  const openCreate = () => { setEditTx(null); setForm(emptyForm); setShowModal(true) }
+  const openCreate = () => { setEditTx(null); setForm(emptyForm(user?.base_currency_code)); setShowModal(true) }
   const openEdit = (tx: Transaction) => {
     setEditTx(tx)
     setForm({
-      amount: tx.amount.toString(),
+	      amount: tx.amount.toString(),
+	      currency_code: tx.currency_code,
+	      exchange_rate: tx.exchange_rate.toString(),
       type: tx.type,
       category: tx.category,
       description: tx.description,
@@ -230,7 +237,8 @@ export default function Transactions() {
                   <td className={`px-6 py-3.5 text-right font-medium ${
                     tx.type === 'income' ? 'text-emerald-400' : 'text-rose-400'
                   }`}>
-                    {tx.type === 'income' ? '+' : '-'}{fmt(tx.amount)}
+	                    <div>{tx.type === 'income' ? '+' : '-'}{formatMoney(tx.amount, tx.currency_code)}</div>
+	                    {tx.currency_code !== tx.base_currency_code && <div className="text-xs text-slate-500">{formatMoney(tx.amount_base, tx.base_currency_code)} · курс {tx.exchange_rate}</div>}
                   </td>
                   <td className="px-6 py-3.5 text-slate-500 text-xs">Вручную</td>
                   <td className="px-6 py-3.5">
@@ -316,6 +324,23 @@ export default function Transactions() {
                   </select>
                 </div>
               </div>
+
+			  <div className="grid grid-cols-2 gap-3">
+				<div>
+				  <label className="block text-xs text-slate-400 mb-1">Валюта операции</label>
+				  <select value={form.currency_code} onChange={e => {
+					const currency = e.target.value as 'KZT' | 'KGS' | 'USD'
+					setForm(f => ({...f, currency_code: currency, exchange_rate: currency === user?.base_currency_code ? '1' : ''}))
+				  }} className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm">
+					<option value="KZT">₸ KZT</option><option value="KGS">с KGS</option><option value="USD">$ USD</option>
+				  </select>
+				</div>
+				<div>
+				  <label className="block text-xs text-slate-400 mb-1">Курс: {user?.base_currency_code || 'KZT'} за 1 {form.currency_code}</label>
+				  <input type="number" min="0.0000000001" step="0.0000000001" required={form.currency_code !== user?.base_currency_code} disabled={form.currency_code === user?.base_currency_code} value={form.exchange_rate} onChange={e => setForm(f => ({...f, exchange_rate: e.target.value}))} className="w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm disabled:opacity-50" placeholder="Введите курс" />
+				</div>
+			  </div>
+			  {form.amount && form.exchange_rate && form.currency_code !== user?.base_currency_code && <p className="text-xs text-slate-400">В учёте: {formatMoney(Number(form.amount) * Number(form.exchange_rate), user?.base_currency_code || 'KZT')}</p>}
 
 			  <div>
 				<label className="block text-xs text-slate-400 mb-1">Оплата от клиента</label>

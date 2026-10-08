@@ -7,8 +7,11 @@ import { plansApi } from '../../api/plansApi';
 import { PlanForm } from '../../components/PlanForm';
 import { getMonthClosureError, monthClosureApi } from '../../api/monthClosureApi';
 import type { MonthReadiness } from '../../types/monthclosure';
+import { useAuth } from '../../context/AuthContext';
+import { formatMoney as formatCurrency } from '../../utils/currency';
 
 export function PlansPage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [summary, setSummary] = useState<PlanSummary | null>(null);
@@ -24,8 +27,7 @@ export function PlansPage() {
   const [closeNotes, setCloseNotes] = useState('');
   const [carryForward, setCarryForward] = useState(true);
 
-  const formatMoney = (value: number) =>
-    new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT', maximumFractionDigits: 0 }).format(value);
+  const formatMoney = (value: number) => formatCurrency(value, user?.base_currency_code || 'KZT', 0);
 
  const loadData = useCallback(async () => {
   setLoading(true);

@@ -45,3 +45,22 @@ func TestApplyStatutoryContributionsDoesNotDeductFromNegativeSalary(t *testing.T
 		t.Fatalf("к выплате: got %.2f, want -1000", record.NetSalary)
 	}
 }
+
+func TestKyrgyzstanSalaryHasNoAutomaticDeductions(t *testing.T) {
+	record := &Salary{
+		Month:       time.Date(2026, time.October, 1, 0, 0, 0, 0, time.UTC),
+		TotalSalary: 500000,
+	}
+
+	applyStatutoryContributionsForCountry(record, "KG")
+
+	if record.StatutoryDeductions != 0 || record.SocialContribution != 0 {
+		t.Fatalf("KG automatic deductions: got %.2f and %.2f, want 0", record.StatutoryDeductions, record.SocialContribution)
+	}
+	if record.NetSalary != record.TotalSalary || record.EmployerCost != record.TotalSalary {
+		t.Fatalf("KG salary totals: net %.2f employer %.2f, want %.2f", record.NetSalary, record.EmployerCost, record.TotalSalary)
+	}
+	if record.DeductionPolicy != "KG-NOT-CONFIGURED" {
+		t.Fatalf("KG policy: got %q", record.DeductionPolicy)
+	}
+}

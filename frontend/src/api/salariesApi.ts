@@ -61,6 +61,9 @@ type ServerSalary = {
   social_contribution: number;
   net_salary: number;
   employer_cost: number;
+  calculation_country_code: 'KZ' | 'KG';
+  currency_code: 'KZT' | 'KGS';
+  deduction_policy_version: string;
   planned_hours: number;
   worked_hours: number;
   missing_hours: number;
@@ -101,6 +104,9 @@ function toSalary(s: ServerSalary): Salary {
     socialContribution: s.social_contribution,
     netSalary: s.net_salary,
     employerCost: s.employer_cost,
+    calculationCountry: s.calculation_country_code,
+    currencyCode: s.currency_code,
+    deductionPolicy: s.deduction_policy_version,
     plannedHours: s.planned_hours,
     workedHours: s.worked_hours,
     missingHours: s.missing_hours,

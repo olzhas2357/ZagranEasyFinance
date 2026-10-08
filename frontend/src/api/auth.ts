@@ -12,6 +12,8 @@ export interface CurrentUser {
   email?: string
   company_id: number
   company_name: string
+  country_code: 'KZ' | 'KG'
+  base_currency_code: 'KZT' | 'KGS'
   role: string
   is_active: boolean
 }

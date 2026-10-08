@@ -6,6 +6,8 @@ import type { Employee } from '../types/employee';
 import { getSalaryError, salariesApi } from '../api/salariesApi';
 import { employeesApi } from '../api/employeesApi';
 import { SalaryForm } from '../components/SalaryForm';
+import { useAuth } from '../context/AuthContext';
+import { formatMoney as formatCurrency } from '../utils/currency';
 
 function currentMonth(): string {
   const d = new Date();
@@ -13,6 +15,7 @@ function currentMonth(): string {
 }
 
 export function SalariesPage() {
+  const { user } = useAuth();
   const [salaries, setSalaries] = useState<Salary[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(false);
@@ -138,8 +141,8 @@ export function SalariesPage() {
     }
   };
 
-  const formatMoney = (value: number) =>
-    new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT', maximumFractionDigits: 0 }).format(value);
+  const formatMoney = (value: number, currency = user?.base_currency_code || 'KZT') =>
+    formatCurrency(value, currency, 0);
 
   if (showForm) {
     return (
@@ -161,6 +164,8 @@ export function SalariesPage() {
           {error}
         </div>
       )}
+
+      {user?.country_code === 'KG' && <div className="p-4 rounded-lg border border-amber-500/20 bg-amber-500/10 text-amber-200 text-sm">Автоматический расчёт налогов и удержаний для Кыргызстана пока не настроен. Система не применяет казахстанские удержания.</div>}
 
       <div className="card mb-6">
         <div className="flex flex-col md:flex-row gap-4 items-end justify-between">
@@ -243,7 +248,7 @@ export function SalariesPage() {
                     <td className="px-6 py-4 text-sm text-slate-400">
                       {new Date(s.month).toLocaleDateString('ru-RU', { year: 'numeric', month: 'long' })}
                     </td>
-                    <td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.baseSalary)}</td>
+                    <td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.baseSalary, s.currencyCode)}</td>
 					<td className="px-6 py-4 text-sm text-slate-400">{s.plannedHours} / <span className="text-emerald-300">{s.workedHours}</span>{s.missingHours>0&&<div className="text-xs text-rose-300">−{s.missingHours} ч</div>}{s.overtimeHours>0&&<div className="text-xs text-amber-300">+{s.overtimeHours} ч</div>}</td>
 					<td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.clientPayments)}</td>
                     <td className="px-6 py-4 text-sm text-slate-400">{formatMoney(s.bonus)}</td>

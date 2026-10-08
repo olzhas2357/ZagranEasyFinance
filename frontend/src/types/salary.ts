@@ -26,6 +26,9 @@ export interface Salary {
   socialContribution: number;
   netSalary: number;
   employerCost: number;
+  calculationCountry: 'KZ' | 'KG';
+  currencyCode: 'KZT' | 'KGS';
+  deductionPolicy: string;
   plannedHours: number;
   workedHours: number;
   missingHours: number;

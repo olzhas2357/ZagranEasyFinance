@@ -6,14 +6,14 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, AreaChart, Area, Legend,
 } from 'recharts'
+import { useAuth } from '../context/AuthContext'
+import { formatMoney } from '../utils/currency'
 
 const PIE_COLORS = ['#2563eb', '#0891b2', '#059669', '#d97706', '#dc2626', '#db2777', '#6366f1', '#0ea5e9']
 
-function fmt(n: number) {
-  return new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT', maximumFractionDigits: 0 }).format(n)
-}
-
 export default function Dashboard() {
+  const { user } = useAuth()
+  const fmt = (value: number) => formatMoney(value, user?.base_currency_code || 'KZT', 0)
   const { data: summary, error: summaryError, isLoading: summaryLoading } = useQuery({
     queryKey: ['summary'],
     queryFn: () => dashboardApi.summary().then(r => r.data),

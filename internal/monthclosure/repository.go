@@ -29,8 +29,8 @@ type Repository interface {
 func (r *repository) GetTransactionTotals(ctx context.Context, userID int, month time.Time) (float64, float64, error) {
 	var income, expense float64
 	err := r.db.QueryRow(ctx, `SELECT
-		COALESCE(SUM(amount) FILTER (WHERE type='income'),0),
-		COALESCE(SUM(amount) FILTER (WHERE type='expense'),0)
+		COALESCE(SUM(amount_base) FILTER (WHERE type='income'),0),
+		COALESCE(SUM(amount_base) FILTER (WHERE type='expense'),0)
 		FROM transactions WHERE user_id=$1 AND date >= $2::date AND date < ($2::date + INTERVAL '1 month')`,
 		userID, month).Scan(&income, &expense)
 	return income, expense, err
@@ -71,7 +71,7 @@ func (r *repository) GetMonthReadiness(ctx context.Context, userID int, month ti
 		         AND DATE_TRUNC('month',p.month)=DATE_TRUNC('month',$2::date)
 		         AND LOWER(TRIM(p.category))=LOWER(TRIM(t.category))
 		     )),
-		  (SELECT COALESCE(SUM(t.amount),0) FROM transactions t
+		  (SELECT COALESCE(SUM(t.amount_base),0) FROM transactions t
 		   WHERE t.user_id=$1 AND t.date >= $2::date AND t.date < ($2::date+INTERVAL '1 month')
 		     AND NOT EXISTS (
 		       SELECT 1 FROM plans p WHERE p.user_id=t.user_id AND p.type=t.type
@@ -148,8 +148,8 @@ func (r *repository) ClosePeriod(ctx context.Context, userID int, month time.Tim
 
 	var totalIncome, totalExpense float64
 	err = tx.QueryRow(ctx, `SELECT
-		COALESCE(SUM(amount) FILTER (WHERE type='income'),0),
-		COALESCE(SUM(amount) FILTER (WHERE type='expense'),0)
+		COALESCE(SUM(amount_base) FILTER (WHERE type='income'),0),
+		COALESCE(SUM(amount_base) FILTER (WHERE type='expense'),0)
 		FROM transactions WHERE user_id=$1 AND date >= $2::date AND date < ($2::date+INTERVAL '1 month')`,
 		userID, month).Scan(&totalIncome, &totalExpense)
 	if err != nil {
@@ -190,7 +190,7 @@ func (r *repository) ClosePeriod(ctx context.Context, userID int, month time.Tim
 			  FROM plans WHERE user_id=$1 AND DATE_TRUNC('month',month)=DATE_TRUNC('month',$2::date)
 			  GROUP BY type,LOWER(TRIM(category))
 			), realized AS (
-			  SELECT p.type,p.category,SUM(t.amount) amount
+			  SELECT p.type,p.category,SUM(t.amount_base) amount
 			  FROM plan_categories p JOIN transactions t ON t.user_id=$1 AND t.type=p.type
 			    AND LOWER(TRIM(t.category))=p.category_key
 			    AND t.date >= $2::date AND t.date < ($2::date+INTERVAL '1 month')

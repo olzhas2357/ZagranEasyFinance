@@ -65,6 +65,9 @@ type Salary struct {
 	SocialContribution  float64      `db:"social_contribution" json:"social_contribution"`
 	NetSalary           float64      `db:"net_salary" json:"net_salary"`
 	EmployerCost        float64      `db:"employer_cost" json:"employer_cost"`
+	CalculationCountry  string       `db:"calculation_country_code" json:"calculation_country_code"`
+	CurrencyCode        string       `db:"currency_code" json:"currency_code"`
+	DeductionPolicy     string       `db:"deduction_policy_version" json:"deduction_policy_version"`
 	PlannedHours        float64      `db:"planned_hours" json:"planned_hours"`
 	WorkedHours         float64      `db:"worked_hours" json:"worked_hours"`
 	MissingHours        float64      `db:"missing_hours" json:"missing_hours"`
@@ -126,6 +129,9 @@ type SalaryResponse struct {
 	SocialContribution  float64      `json:"social_contribution"`
 	NetSalary           float64      `json:"net_salary"`
 	EmployerCost        float64      `json:"employer_cost"`
+	CalculationCountry  string       `json:"calculation_country_code"`
+	CurrencyCode        string       `json:"currency_code"`
+	DeductionPolicy     string       `json:"deduction_policy_version"`
 	PlannedHours        float64      `json:"planned_hours"`
 	WorkedHours         float64      `json:"worked_hours"`
 	MissingHours        float64      `json:"missing_hours"`
@@ -182,7 +188,9 @@ func NewSalaryResponse(s *Salary) *SalaryResponse {
 		StatutoryDeductions: s.StatutoryDeductions,
 		SocialRate:          s.SocialRate, SocialContribution: s.SocialContribution,
 		NetSalary: s.NetSalary, EmployerCost: s.EmployerCost,
-		PlannedHours: s.PlannedHours, WorkedHours: s.WorkedHours,
+		CalculationCountry: s.CalculationCountry, CurrencyCode: s.CurrencyCode,
+		DeductionPolicy: s.DeductionPolicy,
+		PlannedHours:    s.PlannedHours, WorkedHours: s.WorkedHours,
 		MissingHours: s.MissingHours, OvertimeHours: s.OvertimeHours,
 		Status:    s.Status,
 		CreatedAt: s.CreatedAt,

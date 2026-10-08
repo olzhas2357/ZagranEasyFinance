@@ -3,6 +3,8 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { PlanType, type Plan, type CreatePlanRequest, type UpdatePlanRequest } from '../types/plan';
 import { plansApi } from '../api/plansApi';
+import { useAuth } from '../context/AuthContext';
+import { currencySymbol } from '../utils/currency';
 
 interface PlanFormProps {
   plan?: Plan;
@@ -15,6 +17,7 @@ const INCOME_CATEGORIES = ['Первоначальная оплата клиен
 const EXPENSE_CATEGORIES = ['Офис', 'Аренда', 'Коммунальные услуги', 'Зарплата', 'Социальные отчисления', 'Оборудование', 'Маркетинг', 'Транспорт', 'Налоги', 'Прочее'];
 
 export function PlanForm({ plan, month, onSuccess, onCancel }: PlanFormProps) {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState<Partial<Plan>>(
@@ -152,7 +155,7 @@ export function PlanForm({ plan, month, onSuccess, onCancel }: PlanFormProps) {
       <div>
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-1.5">
-            Плановая сумма (₸) *
+            Плановая сумма ({currencySymbol(user?.base_currency_code || 'KZT')}) *
           </label>
           <input
             type="number"

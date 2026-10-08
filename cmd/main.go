@@ -76,6 +76,9 @@ func main() {
 	if err := appdb.EnsureAccessControlSchema(context.Background(), db); err != nil {
 		log.Fatalf("could not initialize access-control schema: %v", err)
 	}
+	if err := appdb.EnsureCurrencySchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize currency schema: %v", err)
+	}
 	if err := appdb.EnsureTransactionClientSchema(context.Background(), db); err != nil {
 		log.Fatalf("could not initialize client-payment schema: %v", err)
 	}

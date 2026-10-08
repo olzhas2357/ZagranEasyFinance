@@ -2,13 +2,14 @@ import { useEffect, useState, type FormEvent } from 'react'
 import axios from 'axios'
 import { paymentsApi, type ClientPayment, type Installment } from '../api/paymentsApi'
 import type { Client } from '../types/client'
+import { useAuth } from '../context/AuthContext'
+import { formatMoney } from '../utils/currency'
 
 const today = () => {
   const date = new Date()
   const pad = (value: number) => String(value).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
-const money = (value: number) => new Intl.NumberFormat('ru-KZ').format(value) + ' ₸'
 const statusText: Record<Installment['status'], string> = {
   planned: 'Ожидается', partial: 'Частично', paid: 'Оплачено', overdue: 'Просрочено', cancelled: 'Отменено',
 }
@@ -24,6 +25,8 @@ const apiError = (error: unknown, fallback: string) => {
 }
 
 export function PaymentSchedule({ client, onBack }: { client: Client; onBack: () => void }) {
+  const { user } = useAuth()
+  const money = (value: number) => formatMoney(value, user?.base_currency_code || 'KZT')
   const [items, setItems] = useState<Installment[]>([])
   const [history, setHistory] = useState<ClientPayment[]>([])
   const [loading, setLoading] = useState(true)

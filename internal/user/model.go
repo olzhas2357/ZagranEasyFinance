@@ -11,6 +11,8 @@ type User struct {
 	PasswordHash   string    `json:"-"`
 	CompanyID      int       `json:"company_id"`
 	CompanyName    string    `json:"company_name"`
+	CountryCode    string    `json:"country_code"`
+	BaseCurrency   string    `json:"base_currency_code"`
 	AccountOwnerID int       `json:"-"`
 	Role           string    `json:"role"`
 	IsActive       bool      `json:"is_active"`
@@ -39,5 +41,6 @@ type UpdateRequest struct {
 }
 
 type CompanyUpdateRequest struct {
-	Name string `json:"name"`
+	Name        string `json:"name"`
+	CountryCode string `json:"country_code"`
 }

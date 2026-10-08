@@ -27,7 +27,7 @@ type Repository interface {
 func (r *repository) GetMonthlyPlans(ctx context.Context, userID int, managerID *int, month time.Time) ([]*MonthlyPlan, error) {
 	query := `SELECT m.id,m.name,to_char($2::date,'YYYY-MM'),
 		COALESCE(p.planned_revenue,0),
-		COALESCE((SELECT SUM(t.amount) FROM transactions t JOIN clients c ON c.id=t.client_id
+		COALESCE((SELECT SUM(t.amount_base) FROM transactions t JOIN clients c ON c.id=t.client_id
 		  WHERE c.responsible_manager_id=m.id AND t.user_id=m.user_id AND t.type='income'
 		    AND t.date >= $2::date AND t.date < ($2::date+INTERVAL '1 month')),0),
 		COALESCE(p.planned_clients,0),

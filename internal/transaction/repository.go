@@ -19,12 +19,39 @@ func NewRepository(db *pgxpool.Pool) *Repository {
 
 func (r *Repository) Create(ctx context.Context, t *Transaction) error {
 	query := `
-	INSERT INTO transactions (user_id, amount, type, category, description, date, source, client_id)
-	VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-	RETURNING id, created_at`
+	INSERT INTO transactions (user_id,amount,currency_code,base_currency_code,exchange_rate,
+		exchange_rate_date,exchange_rate_id,amount_base,rate_source,type,category,description,date,source,client_id)
+	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+	RETURNING id,amount_base,created_at`
 	return r.db.QueryRow(ctx, query,
-		t.UserID, t.Amount, t.Type, t.Category, t.Description, t.Date, t.Source, t.ClientID,
-	).Scan(&t.ID, &t.CreatedAt)
+		t.UserID, t.Amount, t.CurrencyCode, t.BaseCurrency, t.ExchangeRate, t.ExchangeRateDate,
+		t.ExchangeRateID, t.AmountBase, t.RateSource, t.Type, t.Category, t.Description, t.Date, t.Source, t.ClientID,
+	).Scan(&t.ID, &t.AmountBase, &t.CreatedAt)
+}
+
+func (r *Repository) GetBaseCurrency(ctx context.Context, userID int) (string, error) {
+	var currency string
+	err := r.db.QueryRow(ctx, `SELECT c.base_currency_code FROM users u JOIN companies c ON c.id=u.company_id WHERE u.id=$1`, userID).Scan(&currency)
+	return strings.TrimSpace(currency), err
+}
+
+type ExchangeRate struct {
+	ID     int64
+	Rate   float64
+	Date   time.Time
+	Source string
+}
+
+func (r *Repository) GetExchangeRate(ctx context.Context, baseCurrency, quoteCurrency string, date time.Time) (*ExchangeRate, error) {
+	var rate ExchangeRate
+	err := r.db.QueryRow(ctx, `SELECT id,rate,rate_date,source FROM exchange_rates
+		WHERE base_currency_code=$1 AND quote_currency_code=$2 AND rate_date<=$3
+		ORDER BY rate_date DESC LIMIT 1`, baseCurrency, quoteCurrency, date).
+		Scan(&rate.ID, &rate.Rate, &rate.Date, &rate.Source)
+	if err != nil {
+		return nil, err
+	}
+	return &rate, nil
 }
 
 func (r *Repository) List(ctx context.Context, f Filter) ([]Transaction, int, error) {
@@ -81,7 +108,8 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Transaction, int, er
 
 	dataArgs := append(args, f.PageSize, offset)
 	dataQuery := fmt.Sprintf(`
-	SELECT t.id, t.user_id, t.amount, t.type, t.category, t.description,
+	SELECT t.id,t.user_id,t.amount,t.currency_code,t.base_currency_code,t.exchange_rate,
+	       t.exchange_rate_date,t.exchange_rate_id,t.amount_base,t.rate_source,t.type,t.category,t.description,
 	       t.client_id, c.name, t.date, t.source, t.created_at
 	FROM transactions t LEFT JOIN clients c ON c.id = t.client_id AND c.user_id = t.user_id
 	WHERE %s
@@ -98,7 +126,8 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Transaction, int, er
 	for rows.Next() {
 		var t Transaction
 		if err := rows.Scan(
-			&t.ID, &t.UserID, &t.Amount, &t.Type,
+			&t.ID, &t.UserID, &t.Amount, &t.CurrencyCode, &t.BaseCurrency, &t.ExchangeRate,
+			&t.ExchangeRateDate, &t.ExchangeRateID, &t.AmountBase, &t.RateSource, &t.Type,
 			&t.Category, &t.Description, &t.ClientID, &t.ClientName, &t.Date, &t.Source, &t.CreatedAt,
 		); err != nil {
 			return nil, 0, err
@@ -110,13 +139,15 @@ func (r *Repository) List(ctx context.Context, f Filter) ([]Transaction, int, er
 
 func (r *Repository) GetByID(ctx context.Context, id, userID int) (*Transaction, error) {
 	query := `
-	SELECT t.id, t.user_id, t.amount, t.type, t.category, t.description,
+	SELECT t.id,t.user_id,t.amount,t.currency_code,t.base_currency_code,t.exchange_rate,
+	       t.exchange_rate_date,t.exchange_rate_id,t.amount_base,t.rate_source,t.type,t.category,t.description,
 	       t.client_id, c.name, t.date, t.source, t.created_at
 	FROM transactions t LEFT JOIN clients c ON c.id = t.client_id AND c.user_id = t.user_id
 	WHERE t.id = $1 AND t.user_id = $2`
 	var t Transaction
 	err := r.db.QueryRow(ctx, query, id, userID).Scan(
-		&t.ID, &t.UserID, &t.Amount, &t.Type,
+		&t.ID, &t.UserID, &t.Amount, &t.CurrencyCode, &t.BaseCurrency, &t.ExchangeRate,
+		&t.ExchangeRateDate, &t.ExchangeRateID, &t.AmountBase, &t.RateSource, &t.Type,
 		&t.Category, &t.Description, &t.ClientID, &t.ClientName, &t.Date, &t.Source, &t.CreatedAt,
 	)
 	if err != nil {
@@ -127,7 +158,8 @@ func (r *Repository) GetByID(ctx context.Context, id, userID int) (*Transaction,
 
 func (r *Repository) GetByIDForManager(ctx context.Context, id, userID, managerLoginUserID int) (*Transaction, error) {
 	query := `
-	SELECT t.id, t.user_id, t.amount, t.type, t.category, t.description,
+	SELECT t.id,t.user_id,t.amount,t.currency_code,t.base_currency_code,t.exchange_rate,
+	       t.exchange_rate_date,t.exchange_rate_id,t.amount_base,t.rate_source,t.type,t.category,t.description,
 	       t.client_id, c.name, t.date, t.source, t.created_at
 	FROM transactions t
 	JOIN clients c ON c.id=t.client_id AND c.user_id=t.user_id
@@ -137,7 +169,10 @@ func (r *Repository) GetByIDForManager(ctx context.Context, id, userID, managerL
 		SELECT 1 FROM users u WHERE u.id=$3 AND u.email IS NOT NULL AND m.email IS NOT NULL AND lower(u.email)=lower(m.email)
 	  ))`
 	var t Transaction
-	err := r.db.QueryRow(ctx, query, id, userID, managerLoginUserID).Scan(&t.ID, &t.UserID, &t.Amount, &t.Type, &t.Category, &t.Description, &t.ClientID, &t.ClientName, &t.Date, &t.Source, &t.CreatedAt)
+	err := r.db.QueryRow(ctx, query, id, userID, managerLoginUserID).Scan(
+		&t.ID, &t.UserID, &t.Amount, &t.CurrencyCode, &t.BaseCurrency, &t.ExchangeRate,
+		&t.ExchangeRateDate, &t.ExchangeRateID, &t.AmountBase, &t.RateSource, &t.Type,
+		&t.Category, &t.Description, &t.ClientID, &t.ClientName, &t.Date, &t.Source, &t.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -147,12 +182,15 @@ func (r *Repository) GetByIDForManager(ctx context.Context, id, userID, managerL
 func (r *Repository) Update(ctx context.Context, t *Transaction) error {
 	query := `
 	UPDATE transactions
-	SET amount=$1, type=$2, category=$3, description=$4, date=$5, client_id=$6
-	WHERE id=$7 AND user_id=$8
-	RETURNING created_at`
+	SET amount=$1,currency_code=$2,base_currency_code=$3,exchange_rate=$4,
+	    exchange_rate_date=$5,exchange_rate_id=$6,amount_base=$7,rate_source=$8,
+	    type=$9,category=$10,description=$11,date=$12,client_id=$13
+	WHERE id=$14 AND user_id=$15
+	RETURNING amount_base,created_at`
 	return r.db.QueryRow(ctx, query,
-		t.Amount, t.Type, t.Category, t.Description, t.Date, t.ClientID, t.ID, t.UserID,
-	).Scan(&t.CreatedAt)
+		t.Amount, t.CurrencyCode, t.BaseCurrency, t.ExchangeRate, t.ExchangeRateDate, t.ExchangeRateID,
+		t.AmountBase, t.RateSource, t.Type, t.Category, t.Description, t.Date, t.ClientID, t.ID, t.UserID,
+	).Scan(&t.AmountBase, &t.CreatedAt)
 }
 
 func (r *Repository) ClientBelongsToAccount(ctx context.Context, userID, clientID int) (bool, error) {
@@ -172,7 +210,7 @@ func (r *Repository) GetMonthlyTotals(ctx context.Context, userID int, months in
 	SELECT
 		DATE_TRUNC('month', date) AS month,
 		type,
-		SUM(amount) AS total
+		SUM(amount_base) AS total
 	FROM transactions
 	WHERE user_id = $1
 	  AND date >= NOW() - ($2 || ' months')::INTERVAL

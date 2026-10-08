@@ -29,6 +29,7 @@ export default function UsersPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 	const [companyName, setCompanyName] = useState(user?.company_name || '')
+	const [countryCode, setCountryCode] = useState<'KZ' | 'KG'>(user?.country_code || 'KZ')
 
   const load = async () => {
     setLoading(true)
@@ -58,8 +59,8 @@ export default function UsersPage() {
   }
 
 	const saveCompany = async () => {
-		try { await usersApi.updateCompany(companyName); window.location.reload() }
-		catch { setError('Не удалось изменить название компании') }
+			try { await usersApi.updateCompany(companyName, countryCode); window.location.reload() }
+			catch { setError('Не удалось сохранить компанию. Страну нельзя менять после создания финансовых операций.') }
 	}
 
   return (
@@ -77,8 +78,12 @@ export default function UsersPage() {
       {error && <div className="p-4 bg-rose-500/10 border border-rose-500/20 text-rose-300 rounded-lg">{error}</div>}
 
 		<div className="card">
-			<label className="block text-sm font-medium text-slate-300 mb-2">Название компании</label>
-			<div className="flex gap-3 max-w-2xl"><input value={companyName} onChange={e => setCompanyName(e.target.value)} className="flex-1 px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg"/><button onClick={saveCompany} className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-sm font-semibold">Сохранить</button></div>
+				<div className="grid gap-3 md:grid-cols-[1fr_220px_auto] max-w-4xl items-end">
+					<div><label className="block text-sm font-medium text-slate-300 mb-2">Название компании</label><input value={companyName} onChange={e => setCompanyName(e.target.value)} className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg"/></div>
+					<div><label className="block text-sm font-medium text-slate-300 mb-2">Страна и валюта учёта</label><select value={countryCode} onChange={e => setCountryCode(e.target.value as 'KZ' | 'KG')} className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-lg"><option value="KZ">Казахстан — ₸ KZT</option><option value="KG">Кыргызстан — с KGS</option></select></div>
+					<button onClick={saveCompany} className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-sm font-semibold">Сохранить</button>
+				</div>
+				<p className="text-xs text-slate-500 mt-3">После первой финансовой операции страну и базовую валюту изменить нельзя.</p>
 		</div>
 
       <div className="card p-0 overflow-hidden">

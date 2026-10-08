@@ -4,8 +4,11 @@ import { useState, useEffect } from 'react';
 import { EmployeeStatus, EmployeeRole, type Employee } from '../types/employee';
 import { employeesApi } from '../api/employeesApi';
 import { EmployeeForm } from '../components/EmployeeForm';
+import { useAuth } from '../context/AuthContext';
+import { formatMoney } from '../utils/currency';
 
 export function EmployeesPage() {
+  const { user } = useAuth();
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -241,7 +244,7 @@ export function EmployeesPage() {
                       </span>
                     </td>
                     <td className="px-6 py-4 text-sm text-slate-100 font-medium">
-                      {new Intl.NumberFormat('ru-KZ', { style: 'currency', currency: 'KZT', maximumFractionDigits: 0 }).format(employee.defaultSalary)}
+                      {formatMoney(employee.defaultSalary, user?.base_currency_code || 'KZT', 0)}
                     </td>
                     <td className="px-6 py-4 text-sm text-slate-400">
                       {employee.hireDate

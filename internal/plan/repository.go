@@ -65,7 +65,7 @@ func (r *repository) CreatePlan(ctx context.Context, userID int, req *CreatePlan
 func (r *repository) GetPlanByID(ctx context.Context, id int, userID int) (*Plan, error) {
 	query := `
 		SELECT p.id, p.user_id, p.month, p.type, p.category, p.planned_amount,
-		       COALESCE((SELECT SUM(t.amount) FROM transactions t
+		       COALESCE((SELECT SUM(t.amount_base) FROM transactions t
 		         WHERE t.user_id=p.user_id AND t.type=p.type
 		           AND LOWER(TRIM(t.category))=LOWER(TRIM(p.category))
 		           AND t.date >= DATE_TRUNC('month',p.month)
@@ -99,7 +99,7 @@ func (r *repository) GetPlans(ctx context.Context, userID int, filter *PlanFilte
 
 	query := `
 		SELECT p.id, p.user_id, p.month, p.type, p.category, p.planned_amount,
-		       COALESCE((SELECT SUM(t.amount) FROM transactions t
+		       COALESCE((SELECT SUM(t.amount_base) FROM transactions t
 		         WHERE t.user_id=p.user_id AND t.type=p.type
 		           AND LOWER(TRIM(t.category))=LOWER(TRIM(p.category))
 		           AND t.date >= DATE_TRUNC('month',p.month)
@@ -244,7 +244,7 @@ func (r *repository) DeletePlan(ctx context.Context, id int, userID int) error {
 func (r *repository) GetPlansByMonth(ctx context.Context, userID int, month time.Time) ([]*Plan, error) {
 	query := `
 		SELECT p.id, p.user_id, p.month, p.type, p.category, p.planned_amount,
-		       COALESCE((SELECT SUM(t.amount) FROM transactions t
+		       COALESCE((SELECT SUM(t.amount_base) FROM transactions t
 		         WHERE t.user_id=p.user_id AND t.type=p.type
 		           AND LOWER(TRIM(t.category))=LOWER(TRIM(p.category))
 		           AND t.date >= DATE_TRUNC('month',p.month)
@@ -281,7 +281,7 @@ func (r *repository) GetPlansByMonth(ctx context.Context, userID int, month time
 func (r *repository) GetPlansByType(ctx context.Context, userID int, planType PlanType) ([]*Plan, error) {
 	query := `
 		SELECT p.id, p.user_id, p.month, p.type, p.category, p.planned_amount,
-		       COALESCE((SELECT SUM(t.amount) FROM transactions t
+		       COALESCE((SELECT SUM(t.amount_base) FROM transactions t
 		         WHERE t.user_id=p.user_id AND t.type=p.type
 		           AND LOWER(TRIM(t.category))=LOWER(TRIM(p.category))
 		           AND t.date >= DATE_TRUNC('month',p.month)
@@ -325,13 +325,13 @@ func (r *repository) GetPlanSummary(ctx context.Context, userID int, month time.
 			WHERE user_id=$1 AND DATE_TRUNC('month',month)=DATE_TRUNC('month',$2::date)
 		), transaction_totals AS (
 			SELECT
-				COALESCE(SUM(amount) FILTER (WHERE type='income'),0) income_actual,
-				COALESCE(SUM(amount) FILTER (WHERE type='expense'),0) expense_actual
+				COALESCE(SUM(amount_base) FILTER (WHERE type='income'),0) income_actual,
+				COALESCE(SUM(amount_base) FILTER (WHERE type='expense'),0) expense_actual
 			FROM transactions
 			WHERE user_id=$1 AND date>=DATE_TRUNC('month',$2::date)
 			  AND date<DATE_TRUNC('month',$2::date)+INTERVAL '1 month'
 		), unreconciled AS (
-			SELECT COUNT(*) count, COALESCE(SUM(t.amount),0) amount
+			SELECT COUNT(*) count, COALESCE(SUM(t.amount_base),0) amount
 			FROM transactions t
 			WHERE t.user_id=$1 AND t.date>=DATE_TRUNC('month',$2::date)
 			  AND t.date<DATE_TRUNC('month',$2::date)+INTERVAL '1 month'
@@ -376,7 +376,7 @@ func (r *repository) GetPlanSummary(ctx context.Context, userID int, month time.
 			WHERE user_id=$1 AND DATE_TRUNC('month',month)=DATE_TRUNC('month',$2::date)
 			GROUP BY type,LOWER(TRIM(category))
 		), transaction_categories AS (
-			SELECT type,LOWER(TRIM(category)) category_key,SUM(amount) actual_amount
+				SELECT type,LOWER(TRIM(category)) category_key,SUM(amount_base) actual_amount
 			FROM transactions
 			WHERE user_id=$1 AND date>=DATE_TRUNC('month',$2::date)
 			  AND date<DATE_TRUNC('month',$2::date)+INTERVAL '1 month'

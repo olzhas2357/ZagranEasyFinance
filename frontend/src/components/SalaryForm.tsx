@@ -5,6 +5,8 @@ import { SalaryStatus, type Salary, type CreateSalaryRequest, type UpdateSalaryR
 import type { Employee } from '../types/employee';
 import { getSalaryError, salariesApi } from '../api/salariesApi';
 import { employeesApi } from '../api/employeesApi';
+import { useAuth } from '../context/AuthContext';
+import { currencySymbol, formatMoney } from '../utils/currency';
 
 interface SalaryFormProps {
   salary?: Salary;
@@ -19,6 +21,9 @@ function toMonthInput(value: string | Date | undefined): string {
 }
 
 export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
+  const { user } = useAuth();
+  const currency = salary?.currencyCode || user?.base_currency_code || 'KZT';
+  const isKyrgyzstan = (salary?.calculationCountry || user?.country_code) === 'KG';
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,9 +52,9 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
 
 	const bonus = salary?.bonus || 0;
   const accrued = Math.max(formData.baseSalary + bonus - formData.deductions, 0);
-  const pensionContribution = accrued * 0.1;
-  const incomeTax = accrued * 0.1;
-  const medicalContribution = accrued * 0.02;
+  const pensionContribution = isKyrgyzstan ? 0 : accrued * 0.1;
+  const incomeTax = isKyrgyzstan ? 0 : accrued * 0.1;
+  const medicalContribution = isKyrgyzstan ? 0 : accrued * 0.02;
   const statutoryDeductions = pensionContribution + incomeTax + medicalContribution;
   const netSalary = accrued - statutoryDeductions;
 
@@ -154,7 +159,7 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-2">
-            Базовая зарплата (₸)
+            Базовая зарплата ({currencySymbol(currency)})
           </label>
           <input
             type="number"
@@ -169,7 +174,7 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-2">
-            Платежи клиентов (₸)
+            Платежи клиентов ({currencySymbol(currency)})
           </label>
           <input
             type="number"
@@ -182,7 +187,7 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
         </div>
         <div>
           <label className="block text-sm font-medium text-slate-300 mb-2">
-            Прочие удержания (₸)
+            Прочие удержания ({currencySymbol(currency)})
           </label>
           <input
             type="number"
@@ -199,26 +204,26 @@ export function SalaryForm({ salary, onSuccess, onCancel }: SalaryFormProps) {
         <div>
 		  <span className="block text-sm font-medium text-slate-400">Комиссия менеджера</span>
           <span className="text-lg font-semibold text-slate-100">
-            ₸{bonus.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+            {formatMoney(bonus, currency, 0)}
           </span>
         </div>
         <div>
           <span className="block text-sm font-medium text-slate-400">Начислено</span>
           <span className="text-lg font-semibold text-blue-400">
-            ₸{accrued.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+            {formatMoney(accrued, currency, 0)}
           </span>
         </div>
         <div>
-          <span className="block text-sm font-medium text-slate-400">Общие удержания (22%)</span>
+          <span className="block text-sm font-medium text-slate-400">{isKyrgyzstan ? 'Автоматические удержания' : 'Общие удержания (22%)'}</span>
           <span className="text-lg font-semibold text-amber-300">
-            ₸{statutoryDeductions.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+            {formatMoney(statutoryDeductions, currency, 0)}
           </span>
-          <span className="block text-xs text-slate-500">ОПВ 10% · ИПН 10% · ВОСМС 2%</span>
+          <span className="block text-xs text-slate-500">{isKyrgyzstan ? 'Правила для Кыргызстана пока не настроены' : 'ОПВ 10% · ИПН 10% · ВОСМС 2%'}</span>
         </div>
         <div>
           <span className="block text-sm font-medium text-slate-400">К выплате</span>
           <span className="text-lg font-semibold text-emerald-300">
-            ₸{netSalary.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+            {formatMoney(netSalary, currency, 0)}
           </span>
         </div>
       </div>
