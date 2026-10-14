@@ -14,6 +14,8 @@ import { PlansPage } from './pages/Plan/PlansPage'
 import { DocumentsPage } from './pages/Plan/DocumentPage'
 import { MonthClosurePage } from './pages/Plan/MonthClosurePage'
 import UsersPage from './pages/UsersPage'
+import { KpiPage } from './pages/KpiPage'
+import { MyWorkPage } from './pages/MyWorkPage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -40,11 +42,19 @@ function ProtectedRoute({ children, resource, teamAdmin = false }: { children: R
   return <Layout>{children}</Layout>
 }
 
+function HomeRedirect() {
+	const { permissions, isLoading } = useAuth()
+	if (isLoading) return null
+	if (permissions['*'] || permissions['dashboard']) return <Navigate to="/dashboard" replace />
+	if (permissions['my_work']) return <Navigate to="/my" replace />
+	return <Navigate to="/transactions" replace />
+}
+
 function AppRoutes() {
   const { isAuthenticated } = useAuth()
   return (
     <Routes>
-    <Route path="/login" element={isAuthenticated ? <Navigate to="/transactions" replace /> : <Login />} />
+    <Route path="/login" element={isAuthenticated ? <HomeRedirect /> : <Login />} />
 		<Route path="/dashboard" element={<ProtectedRoute resource="dashboard"><Dashboard /></ProtectedRoute>} />
     <Route path="/clients" element={<ProtectedRoute resource="clients"><ClientsPage /></ProtectedRoute>} />
 		<Route path="/transactions" element={<ProtectedRoute resource="transactions"><Transactions /></ProtectedRoute>} />
@@ -55,8 +65,10 @@ function AppRoutes() {
 		<Route path="/plans" element={<ProtectedRoute resource="plans"><PlansPage /></ProtectedRoute>} />
 		<Route path="/documents" element={<ProtectedRoute resource="documents"><DocumentsPage /></ProtectedRoute>} /> 
 		<Route path="/month-closure" element={<ProtectedRoute resource="month_closures"><MonthClosurePage /></ProtectedRoute>} /> 
+		<Route path="/kpi" element={<ProtectedRoute resource="kpi"><KpiPage /></ProtectedRoute>} />
+		<Route path="/my" element={<ProtectedRoute resource="my_work"><MyWorkPage /></ProtectedRoute>} />
 		<Route path="/users" element={<ProtectedRoute teamAdmin><UsersPage /></ProtectedRoute>} />
-		<Route path="*" element={<Navigate to="/dashboard" replace />} />
+		<Route path="*" element={<ProtectedRoute><HomeRedirect /></ProtectedRoute>} />
     </Routes>
   )
 }

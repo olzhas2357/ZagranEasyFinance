@@ -15,6 +15,7 @@ import (
 	appdb "github.com/Dominic-Talgatto/go-project/internal/db"
 	"github.com/Dominic-Talgatto/go-project/internal/document"
 	"github.com/Dominic-Talgatto/go-project/internal/employee"
+	"github.com/Dominic-Talgatto/go-project/internal/kpi"
 	"github.com/Dominic-Talgatto/go-project/internal/manager"
 	"github.com/Dominic-Talgatto/go-project/internal/middleware"
 	"github.com/Dominic-Talgatto/go-project/internal/monthclosure"
@@ -102,6 +103,10 @@ func main() {
 	}
 	if err := appdb.EnsureTimesheetSchema(context.Background(), db); err != nil {
 		log.Fatalf("could not initialize timesheet schema: %v", err)
+	}
+
+	if err := appdb.EnsureKPISchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize kpi schema: %v", err)
 	}
 
 	// Repositories
@@ -221,6 +226,18 @@ func main() {
 		r.Use(auth)
 		r.Use(middleware.RequireResource("salaries"))
 		salaryHandler.RegisterRoutes(r)
+	})
+
+	kpiHandler := kpi.NewHandler(kpi.NewRepository(db))
+	r.Route("/api/kpi", func(r chi.Router) {
+		r.Use(auth)
+		r.Use(middleware.RequireResource("kpi"))
+		kpiHandler.RegisterDirectorRoutes(r)
+	})
+	r.Route("/api/my", func(r chi.Router) {
+		r.Use(auth)
+		r.Use(middleware.RequireResource("my_work"))
+		kpiHandler.RegisterMyRoutes(r)
 	})
 
 	r.Route("/api/plans", func(r chi.Router) {

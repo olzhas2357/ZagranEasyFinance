@@ -121,7 +121,11 @@ export function ClientForm({ client, onSuccess, onCancel, initialFunnel = Funnel
       );
       onSuccess?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'An error occurred');
+      const serverMessage =
+        typeof (err as { response?: { data?: unknown } })?.response?.data === 'string'
+          ? ((err as { response: { data: string } }).response.data).trim()
+          : '';
+      setError(serverMessage || (err instanceof Error ? err.message : 'An error occurred'));
     } finally {
       setLoading(false);
     }

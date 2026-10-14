@@ -20,7 +20,7 @@ export default function Login() {
     try {
       const res = await authApi.login({ identifier, password })
 			await login(res.data.access_token)
-			navigate('/dashboard')
+			navigate('/')
     } catch (err: unknown) {
       if (axios.isAxiosError(err)) {
         if (!err.response) {

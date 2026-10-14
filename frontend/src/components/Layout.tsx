@@ -14,6 +14,8 @@ import {
   LogOut,
   Zap,
 	ShieldCheck,
+	Target,
+	ClipboardList,
 } from 'lucide-react'
 
 const NAV = [
@@ -22,9 +24,11 @@ const NAV = [
 	{ to: '/clients', icon: Users, label: 'Клиенты', resource: 'clients' },
 	{ to: '/employees', icon: UserRound, label: 'Сотрудники', resource: 'employees' },
 	{ to: '/managers', icon: UserRoundCog, label: 'Менеджеры', resource: 'managers' },
+  { to: '/kpi', icon: Target, label: 'KPI и задачи', resource: 'kpi' },
 	{ to: '/salaries', icon: Wallet, label: 'Зарплаты', resource: 'salaries' },
 	{ to: '/timesheets', icon: CalendarRange, label: 'Рабочее время', resource: 'timesheets' },
-	{ to: '/plans', icon: CalendarRange, label: 'План и контроль', resource: 'plans' },
+	{ to: '/my', icon: ClipboardList, label: 'Мои задачи и ЗП', resource: 'my_work', own: true },
+  { to: '/plans', icon: CalendarRange, label: 'План и контроль', resource: 'plans' },
 	{ to: '/documents', icon: FileText, label: 'Документы', resource: 'documents' },
 	{ to: '/month-closure', icon: LockKeyhole, label: 'История закрытий', resource: 'month_closures' },
 ]
@@ -33,11 +37,13 @@ const ROLE_LABELS: Record<string, string> = {
 	owner: 'Владелец', admin: 'Администратор', director: 'Директор',
 	operations_director: 'Операционный директор', sales_head: 'РОП',
 	manager: 'Менеджер', accountant: 'Бухгалтер', viewer: 'Наблюдатель',
+	smm: 'SMM', targetologist: 'Таргетолог', marketer: 'Маркетолог',
+	it_specialist: 'IT специалист', project_manager: 'Project manager',
 }
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
-	const { logout, user, can, canManageTeam } = useAuth()
+	const { logout, user, can, canManageTeam, permissions } = useAuth()
   const navigate = useNavigate()
 
   return (
@@ -54,7 +60,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
 
         <nav className="flex-1 px-3 py-2 space-y-0.5">
-			{NAV.filter(item => can(item.resource)).map(({ to, icon: Icon, label }) => {
+			{NAV.filter(item => item.own ? permissions[item.resource] : can(item.resource)).map(({ to, icon: Icon, label }) => {
             const active = pathname.startsWith(to)
             return (
               <Link

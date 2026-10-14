@@ -76,6 +76,11 @@ func (s *service) CreateSalary(ctx context.Context, userID int, req *CreateSalar
 			return nil, err
 		}
 	}
+	kpiBonus, err := s.repo.GetKPIBonus(ctx, userID, emp.ID, month)
+	if err != nil {
+		return nil, err
+	}
+	bonus += kpiBonus
 	total := CalculateTotal(base, bonus, req.Deductions)
 
 	record := &Salary{
@@ -157,6 +162,11 @@ func (s *service) UpdateSalary(ctx context.Context, userID int, id int, req *Upd
 			return nil, err
 		}
 	}
+	kpiBonus, err := s.repo.GetKPIBonus(ctx, userID, emp.ID, existing.Month)
+	if err != nil {
+		return nil, err
+	}
+	bonus += kpiBonus
 	total := CalculateTotal(baseSalary, bonus, deductions)
 
 	updated, err := s.repo.UpsertSalary(ctx, userID, &Salary{
@@ -225,6 +235,11 @@ func (s *service) CalculateMonthlySalaries(ctx context.Context, userID int, req 
 				return nil, err
 			}
 		}
+		kpiBonus, err := s.repo.GetKPIBonus(ctx, userID, emp.ID, month)
+		if err != nil {
+			return nil, err
+		}
+		bonus += kpiBonus
 		total := CalculateTotal(base, bonus, entry.Deductions)
 
 		record := &Salary{

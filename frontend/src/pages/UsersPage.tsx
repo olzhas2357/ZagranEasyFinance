@@ -12,6 +12,11 @@ const ROLES = [
   ['manager', 'Менеджер'],
   ['accountant', 'Бухгалтер'],
   ['viewer', 'Наблюдатель'],
+  ['smm', 'SMM'],
+  ['targetologist', 'Таргетолог'],
+  ['marketer', 'Маркетолог'],
+  ['it_specialist', 'IT специалист'],
+  ['project_manager', 'Проектный менеджер'],
 ] as const
 
 const roleLabel = (role: string) => role === 'owner'

@@ -11,6 +11,7 @@ import (
 var allowedRoles = map[string]bool{
 	"admin": true, "director": true, "operations_director": true,
 	"sales_head": true, "manager": true, "accountant": true, "viewer": true,
+	"smm": true, "targetologist": true, "marketer": true, "it_specialist": true, "project_manager": true,
 }
 
 type Service struct {

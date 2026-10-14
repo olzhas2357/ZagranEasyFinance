@@ -21,6 +21,7 @@ type Repository interface {
 	UpdateSalaryStatus(ctx context.Context, id int, userID int, status SalaryStatus) (*Salary, error)
 	UpsertSalary(ctx context.Context, userID int, s *Salary) (*Salary, error)
 	GetManagerCompensation(ctx context.Context, userID, employeeID int, month time.Time) (float64, float64, error)
+	GetKPIBonus(ctx context.Context, userID, employeeID int, month time.Time) (float64, error)
 	MarkAsPaid(ctx context.Context, id, userID int) (*Salary, error)
 	GetApprovedHours(ctx context.Context, userID, employeeID int, month time.Time) (float64, float64, error)
 }
@@ -229,6 +230,18 @@ func (r *repository) GetManagerCompensation(ctx context.Context, userID, employe
 		WHERE m.user_id=$1 AND m.employee_id=$2
 		  AND t.date >= $3::date AND t.date < ($3::date + INTERVAL '1 month')`, userID, employeeID, month).Scan(&payments, &commission)
 	return payments, commission, err
+}
+
+// GetKPIBonus sums on-time task bonuses (by submission month) and manual director bonuses for the month.
+func (r *repository) GetKPIBonus(ctx context.Context, userID, employeeID int, month time.Time) (float64, error) {
+	var total float64
+	err := r.db.QueryRow(ctx, `
+		SELECT COALESCE((SELECT SUM(bonus_awarded) FROM employee_tasks
+		        WHERE user_id=$1 AND employee_id=$2 AND status='done'
+		          AND date_trunc('month', submitted_at)::date = $3::date),0)
+		     + COALESCE((SELECT SUM(amount) FROM employee_bonuses
+		        WHERE user_id=$1 AND employee_id=$2 AND month=$3::date),0)`, userID, employeeID, month).Scan(&total)
+	return total, err
 }
 
 // MarkAsPaid creates and links exactly one salary expense in the same transaction.
