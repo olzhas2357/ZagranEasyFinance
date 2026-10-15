@@ -201,7 +201,7 @@ export default function Dashboard() {
 		<div className="card p-0 overflow-hidden">
 			<div className="px-6 py-5 border-b border-slate-800">
 				<h2 className="text-sm font-semibold text-slate-200">Результаты менеджеров</h2>
-				<p className="text-xs text-slate-500 mt-1">Продажи считаются по клиентам на завершённом этапе; доход — по внесённым оплатам</p>
+				<p className="text-xs text-slate-500 mt-1">Продажи считаются по подписанным договорам; получено — по фактическим оплатам</p>
 			</div>
 			{salesPerformance.length === 0 ? (
 				<div className="p-8 text-center text-slate-500 text-sm">Пока нет назначенных менеджеров</div>

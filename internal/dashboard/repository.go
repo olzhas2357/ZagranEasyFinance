@@ -53,8 +53,8 @@ func (r *Repository) Summary(ctx context.Context, userID int) (Summary, error) {
 	}
 	err = r.db.QueryRow(ctx, `
 		SELECT COUNT(*),
-		       COUNT(*) FILTER (WHERE funnel = 'sales' AND (stage_id = 5 OR status = 'completed')),
-		       COALESCE(SUM(contract_amount) FILTER (WHERE funnel = 'sales' AND (stage_id = 5 OR status = 'completed')), 0),
+		       COUNT(*) FILTER (WHERE funnel = 'support' OR status = 'completed'),
+		       COALESCE(SUM(contract_amount) FILTER (WHERE funnel = 'support' OR status = 'completed'), 0),
 		       (SELECT COALESCE(SUM(t.amount_base), 0) FROM transactions t
 		        WHERE t.user_id = $1 AND t.type = 'income' AND t.client_id IS NOT NULL)
 		FROM clients WHERE user_id = $1`, userID).Scan(
@@ -68,8 +68,8 @@ func (r *Repository) SalesPerformance(ctx context.Context, userID int) ([]SalesP
 	rows, err := r.db.Query(ctx, `
 		SELECT m.id, m.name,
 		       COUNT(c.id),
-		       COUNT(c.id) FILTER (WHERE c.funnel = 'sales' AND (c.stage_id = 5 OR c.status = 'completed')),
-		       COALESCE(SUM(c.contract_amount) FILTER (WHERE c.funnel = 'sales' AND (c.stage_id = 5 OR c.status = 'completed')), 0),
+		       COUNT(c.id) FILTER (WHERE c.funnel = 'support' OR c.status = 'completed'),
+		       COALESCE(SUM(c.contract_amount) FILTER (WHERE c.funnel = 'support' OR c.status = 'completed'), 0),
 		       COALESCE((SELECT SUM(t.amount_base)
 		                 FROM transactions t JOIN clients paid_client ON paid_client.id = t.client_id
 		                 WHERE t.user_id = m.user_id AND t.type = 'income'
@@ -78,7 +78,7 @@ func (r *Repository) SalesPerformance(ctx context.Context, userID int) ([]SalesP
 		LEFT JOIN clients c ON c.responsible_manager_id = m.id AND c.user_id = m.user_id
 		WHERE m.user_id = $1
 		GROUP BY m.id, m.name
-		ORDER BY COUNT(c.id) FILTER (WHERE c.funnel = 'sales' AND (c.stage_id = 5 OR c.status = 'completed')) DESC,
+		ORDER BY COUNT(c.id) FILTER (WHERE c.funnel = 'support' OR c.status = 'completed') DESC,
 		         COALESCE((SELECT SUM(t.amount_base)
 		                   FROM transactions t JOIN clients paid_client ON paid_client.id = t.client_id
 		                   WHERE t.user_id = m.user_id AND t.type = 'income'
