@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -288,6 +289,6 @@ func main() {
 		port = "8080"
 	}
 
-	log.Printf("FinSight API running on :%s", port)
+	fmt.Printf("FinSight API running on :%s\n", port)
 	log.Fatal(http.ListenAndServe(":"+port, r))
 }
