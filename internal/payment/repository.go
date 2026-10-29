@@ -65,7 +65,7 @@ func (r *Repository) ListPayments(ctx context.Context, userID, clientID int) ([]
 func (r *Repository) Upcoming(ctx context.Context, userID, days int) ([]Installment, error) {
 	rows, err := r.db.Query(ctx, installmentSelect+`
 		WHERE pi.user_id=$1 AND pi.status IN ('planned','partial')
-		  AND pi.due_date <= (NOW() AT TIME ZONE 'Asia/Almaty')::date + $2
+		  AND pi.due_date <= (NOW() AT TIME ZONE 'Asia/Almaty')::date + $2::int
 		ORDER BY pi.due_date, pi.id`, userID, days)
 	if err != nil {
 		return nil, err
