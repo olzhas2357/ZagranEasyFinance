@@ -1,12 +1,11 @@
 -- Migration: Create documents table
--- Stores invoices/acts (счёт, акт, счёт-фактура) for a client, with an optional attached
--- scanned file (PDF/image) stored on disk.
+-- Stores contracts and financial documents (счёт, счёт-фактура, акт) for a client.
 
 CREATE TABLE IF NOT EXISTS documents (
   id SERIAL PRIMARY KEY,
   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   client_id INT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
-  type VARCHAR(20) NOT NULL CHECK (type IN ('account', 'act', 'invoice')),
+  type VARCHAR(20) NOT NULL CHECK (type IN ('contract', 'account', 'act', 'invoice')),
   number VARCHAR(100) NOT NULL,
   amount DECIMAL(15,2) NOT NULL DEFAULT 0,
   date DATE NOT NULL,

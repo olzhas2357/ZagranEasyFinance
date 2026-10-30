@@ -1,6 +1,7 @@
 // src/types/document.ts
 
 export const DocumentType = {
+  CONTRACT: 'contract',
   ACCOUNT: 'account',
   ACT: 'act',
   INVOICE: 'invoice',

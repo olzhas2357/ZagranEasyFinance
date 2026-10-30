@@ -1,7 +1,7 @@
 // src/components/DocumentForm.tsx
 
 import { useState, useEffect } from 'react';
-import { documentsApi } from '../api/documentsApi';
+import { documentsApi, getDocumentError } from '../api/documentsApi';
 import { useAuth } from '../context/AuthContext';
 import { currencySymbol } from '../utils/currency';
 import { clientsApi } from '../api/clientsApi';
@@ -93,7 +93,7 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
 
       onSuccess();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save document');
+      setError(getDocumentError(err, 'Не удалось сохранить документ'));
     } finally {
       setLoading(false);
     }
@@ -101,6 +101,8 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
 
   const getDocumentTypeLabel = (dtype: DocumentType): string => {
     switch (dtype) {
+      case DocumentType.CONTRACT:
+        return 'Договор';
       case DocumentType.ACCOUNT:
         return 'Счёт';
       case DocumentType.ACT:
@@ -156,6 +158,7 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
       <div>
         <label className={labelClass}>Тип документа *</label>
         <select value={type} onChange={(e) => setType(e.target.value as DocumentType)} className={inputClass}>
+          <option value={DocumentType.CONTRACT}>{getDocumentTypeLabel(DocumentType.CONTRACT)}</option>
           <option value={DocumentType.ACCOUNT}>{getDocumentTypeLabel(DocumentType.ACCOUNT)}</option>
           <option value={DocumentType.ACT}>{getDocumentTypeLabel(DocumentType.ACT)}</option>
           <option value={DocumentType.INVOICE}>{getDocumentTypeLabel(DocumentType.INVOICE)}</option>
@@ -209,7 +212,7 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
 
       {/* Attached file (PDF/scan) */}
       <div>
-        <label className={labelClass}>Файл (PDF, JPEG, PNG, WEBP до 10МБ)</label>
+        <label className={labelClass}>Файл (PDF, DOC, DOCX, JPEG, PNG, WEBP до 10МБ)</label>
         {document?.file_name && !file && (
           <p className="text-sm text-slate-400 mb-2">
             Текущий файл:{' '}
@@ -221,7 +224,7 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
         )}
         <input
           type="file"
-          accept="application/pdf,image/jpeg,image/png,image/webp"
+          accept="application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,.doc,.docx,image/jpeg,image/png,image/webp"
           onChange={(e) => setFile(e.target.files?.[0] || null)}
           className="w-full text-sm text-slate-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-blue-500/15 file:text-blue-300 hover:file:bg-blue-500/25"
         />

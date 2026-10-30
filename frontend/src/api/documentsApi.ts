@@ -3,6 +3,14 @@
 import axios, { type AxiosInstance } from 'axios';
 import type { CreateDocumentRequest, UpdateDocumentRequest, DocumentResponse, DocumentFilter } from '../types/document';
 
+export function getDocumentError(error: unknown, fallback: string): string {
+  if (!axios.isAxiosError(error)) return error instanceof Error ? error.message : fallback;
+  if (!error.response) return 'Нет соединения с сервером. Проверьте доступность backend.';
+
+  const details = typeof error.response.data === 'string' ? error.response.data.trim() : '';
+  return details || `${fallback} (ошибка ${error.response.status}).`;
+}
+
 const configuredApiUrl = import.meta.env.VITE_API_URL?.replace(/\/$/, '');
 const API_BASE_URL = !configuredApiUrl
   ? '/api'

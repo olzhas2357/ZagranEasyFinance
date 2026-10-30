@@ -8,22 +8,34 @@ import (
 // MaxFileSize is the maximum allowed upload size (10MB)
 const MaxFileSize = 10 << 20
 
-// AllowedMimeTypes lists mime types accepted for document file attachments (PDFs and scans)
+// AllowedMimeTypes lists mime types accepted for document file attachments.
 var AllowedMimeTypes = map[string]bool{
-	"application/pdf": true,
-	"image/jpeg":       true,
-	"image/png":        true,
-	"image/webp":       true,
+	"application/pdf":    true,
+	"application/msword": true,
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": true,
+	"image/jpeg": true,
+	"image/png":  true,
+	"image/webp": true,
 }
 
 // DocumentType represents the kind of financial document
 type DocumentType string
 
 const (
-	TypeAccount DocumentType = "account"
-	TypeAct     DocumentType = "act"
-	TypeInvoice DocumentType = "invoice"
+	TypeContract DocumentType = "contract"
+	TypeAccount  DocumentType = "account"
+	TypeAct      DocumentType = "act"
+	TypeInvoice  DocumentType = "invoice"
 )
+
+func isValidDocumentType(documentType DocumentType) bool {
+	switch documentType {
+	case TypeContract, TypeAccount, TypeAct, TypeInvoice:
+		return true
+	default:
+		return false
+	}
+}
 
 // DocumentStatus represents the status of a document
 type DocumentStatus string
@@ -35,8 +47,7 @@ const (
 	StatusCancelled DocumentStatus = "cancelled"
 )
 
-// Document represents a financial document (invoice/act) for a client,
-// optionally with an attached scanned file (PDF/image).
+// Document represents a financial document for a client, optionally with an attached file.
 type Document struct {
 	ID          int
 	UserID      int
@@ -77,16 +88,16 @@ type UpdateDocumentRequest struct {
 
 // DocumentResponse is the response DTO for a document, matching the frontend's Document/DocumentResponse shape
 type DocumentResponse struct {
-	ID          int          `json:"id"`
-	ClientID    int          `json:"client_id"`
-	Type        DocumentType `json:"type"`
-	Number      string       `json:"number"`
-	Amount      float64      `json:"amount"`
-	Date        string       `json:"date"`
-	Description string       `json:"description"`
+	ID          int            `json:"id"`
+	ClientID    int            `json:"client_id"`
+	Type        DocumentType   `json:"type"`
+	Number      string         `json:"number"`
+	Amount      float64        `json:"amount"`
+	Date        string         `json:"date"`
+	Description string         `json:"description"`
 	Status      DocumentStatus `json:"status"`
-	CreatedAt   time.Time    `json:"created_at"`
-	UpdatedAt   time.Time    `json:"updated_at"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
 
 	FileName    *string `json:"file_name,omitempty"`
 	FileSize    *int64  `json:"file_size,omitempty"`

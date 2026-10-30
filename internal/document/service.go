@@ -58,11 +58,17 @@ func randomToken() (string, error) {
 
 // CreateDocument creates a new document record
 func (s *service) CreateDocument(ctx context.Context, userID int, req *CreateDocumentRequest) (*DocumentResponse, error) {
+	if req == nil {
+		return nil, validationErrorf("document details are required")
+	}
 	if req.ClientID == 0 {
 		return nil, validationErrorf("client_id is required")
 	}
 	if req.Number == "" {
 		return nil, validationErrorf("number is required")
+	}
+	if !isValidDocumentType(req.Type) {
+		return nil, validationErrorf("unsupported document type: %s", req.Type)
 	}
 
 	record, err := s.repo.CreateDocument(ctx, userID, req)
@@ -100,6 +106,13 @@ func (s *service) GetDocuments(ctx context.Context, userID int, filter *Document
 
 // UpdateDocument updates an existing document
 func (s *service) UpdateDocument(ctx context.Context, userID int, id int, req *UpdateDocumentRequest) (*DocumentResponse, error) {
+	if req == nil {
+		return nil, validationErrorf("document details are required")
+	}
+	if req.Type != nil && !isValidDocumentType(*req.Type) {
+		return nil, validationErrorf("unsupported document type: %s", *req.Type)
+	}
+
 	record, err := s.repo.UpdateDocument(ctx, id, userID, req)
 	if err != nil {
 		return nil, err
@@ -126,7 +139,7 @@ func (s *service) DeleteDocument(ctx context.Context, userID int, id int) error 
 	return nil
 }
 
-// AttachFile validates and stores an uploaded scan/PDF, attaching it to an existing document
+// AttachFile validates and stores an uploaded file, attaching it to an existing document.
 func (s *service) AttachFile(ctx context.Context, userID int, id int, header *multipart.FileHeader, file multipart.File) (*DocumentResponse, error) {
 	existing, err := s.repo.GetDocumentByID(ctx, id, userID)
 	if err != nil {
@@ -139,7 +152,7 @@ func (s *service) AttachFile(ctx context.Context, userID int, id int, header *mu
 
 	mimeType := header.Header.Get("Content-Type")
 	if !AllowedMimeTypes[mimeType] {
-		return nil, validationErrorf("unsupported file type: %s (allowed: PDF, JPEG, PNG, WEBP)", mimeType)
+		return nil, validationErrorf("unsupported file type: %s (allowed: PDF, DOC, DOCX, JPEG, PNG, WEBP)", mimeType)
 	}
 
 	if err := os.MkdirAll(s.baseDir, 0o755); err != nil {

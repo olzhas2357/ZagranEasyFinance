@@ -97,6 +97,8 @@ export function DocumentsPage() {
 
   const getDocumentTypeLabel = (type: DocumentType): string => {
     switch (type) {
+      case DocumentType.CONTRACT:
+        return 'Договор';
       case DocumentType.ACCOUNT:
         return 'Счёт';
       case DocumentType.ACT:
@@ -162,7 +164,7 @@ export function DocumentsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold mb-1">Документы</h1>
-        <p className="text-sm text-slate-400">Управление документами, актами и счётами-фактурами</p>
+        <p className="text-sm text-slate-400">Управление договорами, счетами, актами и счётами-фактурами</p>
       </div>
 
       {error && (
@@ -182,6 +184,7 @@ export function DocumentsPage() {
               className={inputClass}
             >
               <option value="all">Все</option>
+              <option value={DocumentType.CONTRACT}>Договор</option>
               <option value={DocumentType.ACCOUNT}>Счёт</option>
               <option value={DocumentType.ACT}>Акт</option>
               <option value={DocumentType.INVOICE}>Счёт-фактура</option>
