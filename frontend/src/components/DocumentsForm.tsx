@@ -5,6 +5,7 @@ import { documentsApi, getDocumentError } from '../api/documentsApi';
 import { useAuth } from '../context/AuthContext';
 import { currencySymbol } from '../utils/currency';
 import { clientsApi } from '../api/clientsApi';
+import { managersApi } from '../api/managersApi';
 import { DocumentType, type CreateDocumentRequest, type DocumentResponse, type UpdateDocumentRequest } from '../types/document';
 import type { Client } from '../types/client';
 
@@ -20,9 +21,10 @@ const labelClass = 'block text-sm font-medium text-slate-300 mb-1.5';
 
 export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProps) {
   const { user } = useAuth();
+  const isManager = user?.role === 'manager';
   const [clients, setClients] = useState<Client[]>([]);
   const [clientId, setClientId] = useState<number>(document?.client_id || 0);
-  const [type, setType] = useState<DocumentType>(document?.type || DocumentType.INVOICE);
+  const [type, setType] = useState<DocumentType>(document?.type || (isManager ? DocumentType.CONTRACT : DocumentType.INVOICE));
   const [number, setNumber] = useState(document?.number || '');
   const [amount, setAmount] = useState<number>(document?.amount || 0);
   const [date, setDate] = useState(document?.date || '');
@@ -33,14 +35,29 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
   const [error, setError] = useState<string | null>(null);
 
   const isEditMode = !!document;
-  const pageTitle = isEditMode ? 'Редактировать документ' : 'Новый документ';
+  const pageTitle = isEditMode ? 'Редактировать документ' : isManager ? 'Загрузить договор' : 'Новый документ';
 
   useEffect(() => {
-    clientsApi
-      .getClients()
-      .then((data) => setClients(Array.isArray(data) ? data : []))
-      .catch(() => setClients([]));
-  }, []);
+    let cancelled = false;
+    const loadClients = async () => {
+      try {
+        const data = await clientsApi.getClients();
+        let availableClients = Array.isArray(data) ? data : [];
+        if (isManager) {
+          const managers = await managersApi.listActive();
+          const managerId = managers[0]?.id;
+          availableClients = managerId
+            ? availableClients.filter((client) => client.responsibleManagerId === managerId)
+            : [];
+        }
+        if (!cancelled) setClients(availableClients);
+      } catch {
+        if (!cancelled) setClients([]);
+      }
+    };
+    void loadClients();
+    return () => { cancelled = true; };
+  }, [isManager]);
 
   const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setDate(e.target.value);
@@ -51,11 +68,30 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
     setAmount(value);
   };
 
+  const handleDownloadCurrentFile = async () => {
+    if (!document?.file_name) return;
+    try {
+      const blob = await documentsApi.downloadFile(document.id);
+      const url = window.URL.createObjectURL(blob);
+      const link = window.document.createElement('a');
+      link.href = url;
+      link.download = document.file_name;
+      link.click();
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError(getDocumentError(err, 'Не удалось скачать файл'));
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!isEditMode && !clientId) {
       setError('Выберите клиента');
+      return;
+    }
+    if (isManager && !isEditMode && !file) {
+      setError('Прикрепите файл договора');
       return;
     }
 
@@ -66,18 +102,18 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
       let docId = document?.id;
       if (isEditMode && document) {
         const updateReq: UpdateDocumentRequest = {
-          type,
+          type: isManager ? DocumentType.CONTRACT : type,
           number,
           amount,
           date,
           description,
-          status,
+          ...(!isManager ? { status } : {}),
         };
         await documentsApi.updateDocument(document.id, updateReq);
       } else {
         const createReq: CreateDocumentRequest = {
           client_id: clientId,
-          type,
+          type: isManager ? DocumentType.CONTRACT : type,
           number,
           amount,
           date,
@@ -150,20 +186,26 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
           </select>
         )}
         {!isEditMode && clients.length === 0 && (
-          <p className="text-sm text-slate-500 mt-1.5">Нет клиентов — сначала добавьте клиента на странице «Клиенты»</p>
+          <p className="text-sm text-slate-500 mt-1.5">{isManager ? 'Нет закреплённых за вами клиентов' : 'Нет клиентов — сначала добавьте клиента на странице «Клиенты»'}</p>
         )}
       </div>
 
       {/* Document Type */}
-      <div>
-        <label className={labelClass}>Тип документа *</label>
-        <select value={type} onChange={(e) => setType(e.target.value as DocumentType)} className={inputClass}>
-          <option value={DocumentType.CONTRACT}>{getDocumentTypeLabel(DocumentType.CONTRACT)}</option>
-          <option value={DocumentType.ACCOUNT}>{getDocumentTypeLabel(DocumentType.ACCOUNT)}</option>
-          <option value={DocumentType.ACT}>{getDocumentTypeLabel(DocumentType.ACT)}</option>
-          <option value={DocumentType.INVOICE}>{getDocumentTypeLabel(DocumentType.INVOICE)}</option>
-        </select>
-      </div>
+      {isManager ? (
+        <div className="rounded-lg border border-blue-500/20 bg-blue-500/10 px-4 py-3 text-sm text-blue-200">
+          Загружается договор по выбранному клиенту.
+        </div>
+      ) : (
+        <div>
+          <label className={labelClass}>Тип документа *</label>
+          <select value={type} onChange={(e) => setType(e.target.value as DocumentType)} className={inputClass}>
+            <option value={DocumentType.CONTRACT}>{getDocumentTypeLabel(DocumentType.CONTRACT)}</option>
+            <option value={DocumentType.ACCOUNT}>{getDocumentTypeLabel(DocumentType.ACCOUNT)}</option>
+            <option value={DocumentType.ACT}>{getDocumentTypeLabel(DocumentType.ACT)}</option>
+            <option value={DocumentType.INVOICE}>{getDocumentTypeLabel(DocumentType.INVOICE)}</option>
+          </select>
+        </div>
+      )}
 
       {/* Document Number and Amount */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -216,9 +258,9 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
         {document?.file_name && !file && (
           <p className="text-sm text-slate-400 mb-2">
             Текущий файл:{' '}
-            <a href={document.download_url} className="text-blue-400 hover:underline">
+            <button type="button" onClick={handleDownloadCurrentFile} className="text-blue-400 hover:underline">
               {document.file_name}
-            </a>
+            </button>
             {' '}— выберите новый файл ниже, чтобы заменить
           </p>
         )}
@@ -231,7 +273,7 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
       </div>
 
       {/* Status (only shown in edit mode) */}
-      {isEditMode && (
+      {isEditMode && !isManager && (
         <div>
           <label className={labelClass}>Статус</label>
           <select value={status} onChange={(e) => setStatus(e.target.value)} className={inputClass}>
@@ -250,7 +292,7 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
           disabled={loading}
           className="flex-1 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
-          {loading ? 'Сохранение...' : 'Сохранить'}
+          {loading ? 'Сохранение...' : isManager ? 'Сохранить договор' : 'Сохранить'}
         </button>
         <button
           type="button"

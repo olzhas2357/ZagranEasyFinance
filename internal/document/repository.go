@@ -18,6 +18,7 @@ type Repository interface {
 	UpdateDocument(ctx context.Context, id int, userID int, req *UpdateDocumentRequest) (*Document, error)
 	DeleteDocument(ctx context.Context, id int, userID int) error
 	AttachFile(ctx context.Context, id int, userID int, fileName, filePath string, fileSize int64, mimeType string) (*Document, error)
+	IsClientOfManager(ctx context.Context, userID, clientID, managerID int) (bool, error)
 }
 
 // repository implements Repository
@@ -92,6 +93,11 @@ func (r *repository) GetDocuments(ctx context.Context, userID int, filter *Docum
 	if filter.ClientID != 0 {
 		query += fmt.Sprintf(" AND client_id = $%d", argCount)
 		args = append(args, filter.ClientID)
+		argCount++
+	}
+	if filter.ManagerID != 0 {
+		query += fmt.Sprintf(" AND client_id IN (SELECT id FROM clients WHERE user_id = $1 AND responsible_manager_id = $%d)", argCount)
+		args = append(args, filter.ManagerID)
 		argCount++
 	}
 	if filter.Type != "" {
@@ -226,4 +232,16 @@ func (r *repository) AttachFile(ctx context.Context, id int, userID int, fileNam
 	}
 
 	return d, nil
+}
+
+// IsClientOfManager reports whether the client is assigned to the given manager
+func (r *repository) IsClientOfManager(ctx context.Context, userID, clientID, managerID int) (bool, error) {
+	var ok bool
+	err := r.db.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM clients WHERE id = $1 AND user_id = $2 AND responsible_manager_id = $3)`,
+		clientID, userID, managerID).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("failed to check client assignment: %w", err)
+	}
+	return ok, nil
 }

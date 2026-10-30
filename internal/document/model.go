@@ -108,10 +108,12 @@ type DocumentResponse struct {
 // DocumentFilter is used for filtering documents
 type DocumentFilter struct {
 	ClientID int
-	Type     DocumentType
-	Status   DocumentStatus
-	Limit    int
-	Offset   int
+	// ManagerID restricts results to clients assigned to this manager when set.
+	ManagerID int
+	Type      DocumentType
+	Status    DocumentStatus
+	Limit     int
+	Offset    int
 }
 
 // NewDocumentResponse converts a Document to DocumentResponse

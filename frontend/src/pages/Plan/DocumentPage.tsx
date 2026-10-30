@@ -11,6 +11,7 @@ import { formatMoney as formatCurrency } from '../../utils/currency';
 
 export function DocumentsPage() {
   const { user } = useAuth();
+  const isManager = user?.role === 'manager';
   const [documents, setDocuments] = useState<DocumentResponse[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(false);
@@ -164,7 +165,7 @@ export function DocumentsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold mb-1">Документы</h1>
-        <p className="text-sm text-slate-400">Управление договорами, счетами, актами и счётами-фактурами</p>
+        <p className="text-sm text-slate-400">{isManager ? 'Договоры клиентов, закреплённых за вами' : 'Управление договорами, счетами, актами и счётами-фактурами'}</p>
       </div>
 
       {error && (
@@ -176,20 +177,22 @@ export function DocumentsPage() {
       {/* Filters and Action */}
       <div className="card flex flex-col md:flex-row gap-4 items-end justify-between">
         <div className="flex gap-4 flex-1">
-          <div className="flex-1">
-            <label className={labelClass}>Тип документа</label>
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as DocumentType | 'all')}
-              className={inputClass}
-            >
-              <option value="all">Все</option>
-              <option value={DocumentType.CONTRACT}>Договор</option>
-              <option value={DocumentType.ACCOUNT}>Счёт</option>
-              <option value={DocumentType.ACT}>Акт</option>
-              <option value={DocumentType.INVOICE}>Счёт-фактура</option>
-            </select>
-          </div>
+          {!isManager && (
+            <div className="flex-1">
+              <label className={labelClass}>Тип документа</label>
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value as DocumentType | 'all')}
+                className={inputClass}
+              >
+                <option value="all">Все</option>
+                <option value={DocumentType.CONTRACT}>Договор</option>
+                <option value={DocumentType.ACCOUNT}>Счёт</option>
+                <option value={DocumentType.ACT}>Акт</option>
+                <option value={DocumentType.INVOICE}>Счёт-фактура</option>
+              </select>
+            </div>
+          )}
 
           <div className="flex-1">
             <label className={labelClass}>Статус</label>
@@ -211,7 +214,7 @@ export function DocumentsPage() {
           onClick={handleCreateNew}
           className="px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-500 whitespace-nowrap"
         >
-          + Новый документ
+          {isManager ? '+ Загрузить договор' : '+ Новый документ'}
         </button>
       </div>
 
@@ -273,12 +276,14 @@ export function DocumentsPage() {
                       >
                         Редакт.
                       </button>
-                      <button
-                        onClick={() => setDeleteConfirm(doc.id)}
-                        className="text-sm px-2 py-1 bg-rose-500/15 text-rose-300 rounded hover:bg-rose-500/25"
-                      >
-                        Удалить
-                      </button>
+                      {!isManager && (
+                        <button
+                          onClick={() => setDeleteConfirm(doc.id)}
+                          className="text-sm px-2 py-1 bg-rose-500/15 text-rose-300 rounded hover:bg-rose-500/25"
+                        >
+                          Удалить
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

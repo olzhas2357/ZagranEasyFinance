@@ -1,6 +1,7 @@
 package document
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,12 +13,46 @@ import (
 
 // Handler handles HTTP requests for documents
 type Handler struct {
-	service Service
+	service  Service
+	resolver ManagerResolver
 }
 
+// ManagerResolver maps a login account to the manager profile ID
+type ManagerResolver func(ctx context.Context, accountID, loginUserID int) (int, error)
+
 // NewHandler creates a new document handler
-func NewHandler(service Service) *Handler {
-	return &Handler{service: service}
+func NewHandler(service Service, resolver ManagerResolver) *Handler {
+	return &Handler{service: service, resolver: resolver}
+}
+
+// managerScope returns the manager profile ID for users with the manager role.
+// Managers are limited to contracts of their own clients; other roles get 0.
+func (h *Handler) managerScope(w http.ResponseWriter, r *http.Request, accountID int) (int, bool) {
+	if middleware.GetRole(r.Context()) != "manager" {
+		return 0, true
+	}
+	managerID, err := h.resolver(r.Context(), accountID, middleware.GetUserID(r.Context()))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusForbidden)
+		return 0, false
+	}
+	return managerID, true
+}
+
+// authorizeDocument rejects managers accessing anything but contracts of their own clients
+func (h *Handler) authorizeDocument(w http.ResponseWriter, r *http.Request, accountID, managerID, docID int) bool {
+	if managerID == 0 {
+		return true
+	}
+	if err := h.service.ManagerCanAccess(r.Context(), accountID, managerID, docID); err != nil {
+		if IsValidationError(err) {
+			http.Error(w, err.Error(), http.StatusForbidden)
+		} else {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+		return false
+	}
+	return true
 }
 
 // writeServiceError picks 400 for validation/business-rule errors and 500 for
@@ -25,6 +60,14 @@ func NewHandler(service Service) *Handler {
 func writeServiceError(w http.ResponseWriter, err error) {
 	if IsValidationError(err) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	http.Error(w, err.Error(), http.StatusInternalServerError)
+}
+
+func writeForbiddenOrError(w http.ResponseWriter, err error) {
+	if IsValidationError(err) {
+		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	}
 	http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -53,6 +96,21 @@ func (h *Handler) CreateDocument(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
+	}
+
+	managerID, ok := h.managerScope(w, r, userID)
+	if !ok {
+		return
+	}
+	if managerID != 0 {
+		if req.Type != TypeContract {
+			http.Error(w, "managers can only upload contracts", http.StatusForbidden)
+			return
+		}
+		if err := h.service.ManagerOwnsClient(r.Context(), userID, managerID, req.ClientID); err != nil {
+			writeForbiddenOrError(w, err)
+			return
+		}
 	}
 
 	doc, err := h.service.CreateDocument(r.Context(), userID, &req)
@@ -97,6 +155,15 @@ func (h *Handler) GetDocuments(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	managerID, ok := h.managerScope(w, r, userID)
+	if !ok {
+		return
+	}
+	if managerID != 0 {
+		filter.ManagerID = managerID
+		filter.Type = TypeContract
+	}
+
 	documents, err := h.service.GetDocuments(r.Context(), userID, filter)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -122,6 +189,11 @@ func (h *Handler) GetDocument(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(chi.URLParam(r, "id"))
 	if err != nil {
 		http.Error(w, "Invalid document ID", http.StatusBadRequest)
+		return
+	}
+
+	managerID, ok := h.managerScope(w, r, userID)
+	if !ok || !h.authorizeDocument(w, r, userID, managerID, id) {
 		return
 	}
 
@@ -159,6 +231,17 @@ func (h *Handler) UpdateDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	managerID, ok := h.managerScope(w, r, userID)
+	if !ok || !h.authorizeDocument(w, r, userID, managerID, id) {
+		return
+	}
+	if managerID != 0 {
+		if req.Status != nil || (req.Type != nil && *req.Type != TypeContract) {
+			http.Error(w, "managers cannot change document status or type", http.StatusForbidden)
+			return
+		}
+	}
+
 	doc, err := h.service.UpdateDocument(r.Context(), userID, id, &req)
 	if err != nil {
 		writeServiceError(w, err)
@@ -183,6 +266,13 @@ func (h *Handler) DeleteDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if managerID, ok := h.managerScope(w, r, userID); !ok {
+		return
+	} else if managerID != 0 {
+		http.Error(w, "managers cannot delete documents", http.StatusForbidden)
+		return
+	}
+
 	if err := h.service.DeleteDocument(r.Context(), userID, id); err != nil {
 		writeServiceError(w, err)
 		return
@@ -202,6 +292,11 @@ func (h *Handler) AttachFile(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(chi.URLParam(r, "id"))
 	if err != nil {
 		http.Error(w, "Invalid document ID", http.StatusBadRequest)
+		return
+	}
+
+	managerID, ok := h.managerScope(w, r, userID)
+	if !ok || !h.authorizeDocument(w, r, userID, managerID, id) {
 		return
 	}
 
@@ -238,6 +333,11 @@ func (h *Handler) DownloadDocument(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.Atoi(chi.URLParam(r, "id"))
 	if err != nil {
 		http.Error(w, "Invalid document ID", http.StatusBadRequest)
+		return
+	}
+
+	managerID, ok := h.managerScope(w, r, userID)
+	if !ok || !h.authorizeDocument(w, r, userID, managerID, id) {
 		return
 	}
 

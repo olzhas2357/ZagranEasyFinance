@@ -109,6 +109,9 @@ func main() {
 	if err := appdb.EnsureKPISchema(context.Background(), db); err != nil {
 		log.Fatalf("could not initialize kpi schema: %v", err)
 	}
+	if err := appdb.EnsureDocumentSchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize document schema: %v", err)
+	}
 
 	// Repositories
 	userRepo := user.NewRepository(db)
@@ -149,7 +152,13 @@ func main() {
 
 	documentRepo := document.NewRepository(db)
 	documentService := document.NewService(documentRepo, uploadDir)
-	documentHandler := document.NewHandler(documentService)
+	documentHandler := document.NewHandler(documentService, func(ctx context.Context, accountID, loginUserID int) (int, error) {
+		m, err := managerService.ResolveByLoginUser(ctx, accountID, loginUserID)
+		if err != nil {
+			return 0, err
+		}
+		return m.ID, nil
+	})
 
 	planRepo := plan.NewRepository(db)
 

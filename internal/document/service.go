@@ -35,6 +35,9 @@ type Service interface {
 	DeleteDocument(ctx context.Context, userID int, id int) error
 	AttachFile(ctx context.Context, userID int, id int, header *multipart.FileHeader, file multipart.File) (*DocumentResponse, error)
 	OpenDocumentFile(ctx context.Context, userID int, id int) (*Document, *os.File, error)
+	// ManagerCanAccess verifies that a contract document belongs to a client assigned to the manager.
+	ManagerCanAccess(ctx context.Context, userID, managerID, id int) error
+	ManagerOwnsClient(ctx context.Context, userID, managerID, clientID int) error
 }
 
 // service implements Service
@@ -211,4 +214,28 @@ func (s *service) OpenDocumentFile(ctx context.Context, userID int, id int) (*Do
 	}
 
 	return record, f, nil
+}
+
+// ManagerCanAccess allows managers to touch only contracts of their own clients
+func (s *service) ManagerCanAccess(ctx context.Context, userID, managerID, id int) error {
+	record, err := s.repo.GetDocumentByID(ctx, id, userID)
+	if err != nil {
+		return err
+	}
+	if record.Type != TypeContract {
+		return validationErrorf("managers can only work with contracts")
+	}
+	return s.ManagerOwnsClient(ctx, userID, managerID, record.ClientID)
+}
+
+// ManagerOwnsClient checks that the client is assigned to the manager
+func (s *service) ManagerOwnsClient(ctx context.Context, userID, managerID, clientID int) error {
+	ok, err := s.repo.IsClientOfManager(ctx, userID, clientID, managerID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return validationErrorf("client is not assigned to this manager")
+	}
+	return nil
 }

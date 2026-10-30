@@ -11,7 +11,7 @@ var rolePermissions = map[string]map[string]string{
 	"director":            {"dashboard": "read", "transactions": "write", "clients": "write", "employees": "write", "managers": "write", "salaries": "write", "timesheets": "write", "plans": "write", "documents": "write", "month_closures": "write", "kpi": "write"},
 	"operations_director": {"dashboard": "read", "transactions": "write", "clients": "write", "employees": "write", "managers": "write", "salaries": "read", "timesheets": "write", "plans": "write", "documents": "write", "month_closures": "write"},
 	"sales_head":          {"dashboard": "read", "clients": "write", "managers": "write", "my_work": "write"},
-	"manager":             {"transactions": "read", "clients": "write", "managers": "read", "my_work": "write"},
+	"manager":             {"transactions": "read", "clients": "write", "managers": "read", "documents": "write", "my_work": "write"},
 	"accountant":          {"dashboard": "read", "transactions": "write", "salaries": "write", "timesheets": "read", "plans": "write", "documents": "write", "month_closures": "write", "kpi": "read"},
 	"viewer":              {"dashboard": "read", "transactions": "read", "clients": "read", "plans": "read", "documents": "read"},
 	"smm":                 {"my_work": "write"},
