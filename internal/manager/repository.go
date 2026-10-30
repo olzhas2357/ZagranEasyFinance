@@ -240,9 +240,9 @@ func (r *repository) Update(ctx context.Context, userID, id int, req *UpdateMana
 	if req.Name != nil || req.Email != nil || req.FixedSalary != nil {
 		if _, err := r.db.Exec(ctx, `
 			UPDATE employees e SET
-				name=COALESCE($3,name),
-				email=COALESCE($4,email),
-				default_salary=COALESCE($5,default_salary),
+				name=COALESCE($3,e.name),
+				email=COALESCE($4,e.email),
+				default_salary=COALESCE($5,e.default_salary),
 				updated_at=NOW()
 			FROM managers m
 			WHERE m.id=$2 AND m.user_id=$1 AND m.employee_id=e.id`, userID, id, req.Name, req.Email, req.FixedSalary); err != nil {
