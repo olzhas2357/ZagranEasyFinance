@@ -138,6 +138,8 @@ export function DocumentsPage() {
         return 'bg-emerald-500/15 text-emerald-300';
       case 'cancelled':
         return 'bg-rose-500/15 text-rose-300';
+      case 'partially_paid':
+        return 'bg-amber-500/15 text-amber-300';
       default:
         return 'bg-slate-700/60 text-slate-300';
     }
@@ -207,6 +209,7 @@ export function DocumentsPage() {
               <option value="draft">Черновик</option>
               <option value="sent">Отправлен</option>
               <option value="paid">Оплачен</option>
+              <option value="partially_paid">Частично оплачен</option>
               <option value="cancelled">Отменён</option>
             </select>
           </div>
