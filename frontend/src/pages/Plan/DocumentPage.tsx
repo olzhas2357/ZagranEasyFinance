@@ -121,6 +121,8 @@ export function DocumentsPage() {
         return 'Оплачен';
       case 'cancelled':
         return 'Отменён';
+      case 'partially_paid':
+        return 'Частично оплачено';
       default:
         return status;
     }
