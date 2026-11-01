@@ -116,6 +116,10 @@ func (s *service) UpdateDocument(ctx context.Context, userID int, id int, req *U
 		return nil, validationErrorf("unsupported document type: %s", *req.Type)
 	}
 
+	if req.Status != nil && !isValidDocumentStatus(*req.Status) {
+		return nil, validationErrorf("unsupported document status: %s", *req.Status)
+	}
+
 	record, err := s.repo.UpdateDocument(ctx, id, userID, req)
 	if err != nil {
 		return nil, err

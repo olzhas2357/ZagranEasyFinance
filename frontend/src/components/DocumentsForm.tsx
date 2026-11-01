@@ -279,6 +279,7 @@ export function DocumentForm({ document, onSuccess, onCancel }: DocumentFormProp
           <select value={status} onChange={(e) => setStatus(e.target.value)} className={inputClass}>
             <option value="draft">Черновик</option>
             <option value="sent">Отправлен</option>
+            <option value="partially_paid">Частично оплачен</option>
             <option value="paid">Оплачен</option>
             <option value="cancelled">Отменён</option>
           </select>

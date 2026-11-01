@@ -80,7 +80,7 @@ func (r *repository) GetMonthReadiness(ctx context.Context, userID int, month ti
 		     )),
 		  (SELECT COUNT(*) FROM documents d WHERE d.user_id=$1
 		   AND d.date >= $2::date AND d.date < ($2::date+INTERVAL '1 month')
-		   AND d.status IN ('draft','sent')),
+		   AND d.status IN ('draft','sent','partially_paid')),
 		  (SELECT COUNT(*) FROM transactions WHERE user_id=$1 AND date >= $2::date AND date < ($2::date+INTERVAL '1 month')),
 		  (SELECT COUNT(*) FROM plans WHERE user_id=$1 AND DATE_TRUNC('month',month)=DATE_TRUNC('month',$2::date)),
 		  EXISTS(SELECT 1 FROM month_closures WHERE user_id=$1 AND month=TO_CHAR($2::date,'YYYY-MM') AND status='closed')
@@ -137,7 +137,7 @@ func (r *repository) ClosePeriod(ctx context.Context, userID int, month time.Tim
 		     AND LOWER(TRIM(p.category))=LOWER(TRIM(t.category)))),
 		(SELECT COUNT(*) FROM documents d WHERE d.user_id=$1
 		 AND d.date >= $2::date AND d.date < ($2::date+INTERVAL '1 month')
-		 AND d.status IN ('draft','sent'))
+		 AND d.status IN ('draft','sent','partially_paid'))
 	`, userID, month).Scan(&missingSalaries, &unpaidSalaries, &unreconciled, &pendingDocuments)
 	if err != nil {
 		return nil, err

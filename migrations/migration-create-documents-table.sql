@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS documents (
   amount DECIMAL(15,2) NOT NULL DEFAULT 0,
   date DATE NOT NULL,
   description TEXT,
-  status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'sent', 'paid', 'cancelled')),
+  status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'sent', 'partially_paid', 'paid', 'cancelled')),
   file_name VARCHAR(255),
   file_path VARCHAR(500),
   file_size BIGINT,

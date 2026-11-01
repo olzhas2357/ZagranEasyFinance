@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS documents (
     amount DECIMAL(15,2) NOT NULL DEFAULT 0,
     date DATE NOT NULL,
     description TEXT,
-    status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'sent', 'paid', 'cancelled')),
+    status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'sent', 'partially_paid', 'paid', 'cancelled')),
     file_name VARCHAR(255),
     file_path VARCHAR(500),
     file_size BIGINT,
@@ -49,6 +49,23 @@ BEGIN
     END IF;
 END
 $ensure_document_type$;
+
+DO $ensure_document_status$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conrelid = 'documents'::regclass
+          AND conname = 'documents_status_check'
+          AND pg_get_constraintdef(oid) LIKE '%partially_paid%'
+    ) THEN
+        ALTER TABLE documents DROP CONSTRAINT IF EXISTS documents_status_check;
+        ALTER TABLE documents
+            ADD CONSTRAINT documents_status_check
+            CHECK (status IN ('draft', 'sent', 'partially_paid', 'paid', 'cancelled'));
+    END IF;
+END
+$ensure_document_status$;
 `
 	if _, err := pool.Exec(ctx, schema); err != nil {
 		return fmt.Errorf("ensure document schema: %w", err)

@@ -41,11 +41,21 @@ func isValidDocumentType(documentType DocumentType) bool {
 type DocumentStatus string
 
 const (
-	StatusDraft     DocumentStatus = "draft"
-	StatusSent      DocumentStatus = "sent"
-	StatusPaid      DocumentStatus = "paid"
-	StatusCancelled DocumentStatus = "cancelled"
+	StatusDraft         DocumentStatus = "draft"
+	StatusSent          DocumentStatus = "sent"
+	StatusPartiallyPaid DocumentStatus = "partially_paid"
+	StatusPaid          DocumentStatus = "paid"
+	StatusCancelled     DocumentStatus = "cancelled"
 )
+
+func isValidDocumentStatus(status DocumentStatus) bool {
+	switch status {
+	case StatusDraft, StatusSent, StatusPartiallyPaid, StatusPaid, StatusCancelled:
+		return true
+	default:
+		return false
+	}
+}
 
 // Document represents a financial document for a client, optionally with an attached file.
 type Document struct {
