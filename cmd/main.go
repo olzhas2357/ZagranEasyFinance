@@ -93,6 +93,9 @@ func main() {
 	if err := appdb.EnsureManagerNotificationSchema(context.Background(), db); err != nil {
 		log.Fatalf("could not initialize manager notification schema: %v", err)
 	}
+	if err := appdb.EnsureDirectorSchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize director schema: %v", err)
+	}
 	if err := appdb.EnsureWorkforceSchema(context.Background(), db); err != nil {
 		log.Fatalf("could not initialize workforce schema: %v", err)
 	}
@@ -104,6 +107,9 @@ func main() {
 	}
 	if err := appdb.EnsureTimesheetSchema(context.Background(), db); err != nil {
 		log.Fatalf("could not initialize timesheet schema: %v", err)
+	}
+	if err := appdb.EnsureWorkNormSchema(context.Background(), db); err != nil {
+		log.Fatalf("could not initialize work norm schema: %v", err)
 	}
 
 	if err := appdb.EnsureKPISchema(context.Background(), db); err != nil {

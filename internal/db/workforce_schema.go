@@ -56,7 +56,7 @@ DECLARE
 BEGIN
   FOR manager_row IN
     SELECT id,user_id,name,email,fixed_salary,is_active
-    FROM managers WHERE employee_id IS NULL ORDER BY id
+    FROM managers WHERE employee_id IS NULL AND NOT is_director ORDER BY id
   LOOP
     INSERT INTO employees (user_id,name,email,position,role,default_salary,status)
     VALUES (manager_row.user_id,manager_row.name,COALESCE(manager_row.email,''),'Менеджер','manager',

@@ -2,6 +2,7 @@ package employee
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -179,7 +180,14 @@ func (h *Handler) DeleteEmployee(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.service.DeleteEmployee(r.Context(), userID, id); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		switch {
+		case errors.Is(err, ErrEmployeeNotFound):
+			http.Error(w, err.Error(), http.StatusNotFound)
+		case errors.Is(err, ErrManagerHasCommissions):
+			http.Error(w, err.Error(), http.StatusConflict)
+		default:
+			http.Error(w, err.Error(), http.StatusBadRequest)
+		}
 		return
 	}
 

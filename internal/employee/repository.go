@@ -2,12 +2,18 @@ package employee
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+var (
+	ErrEmployeeNotFound      = errors.New("employee not found")
+	ErrManagerHasCommissions = errors.New("нельзя удалить менеджера: у него есть комиссии")
 )
 
 // Repository defines the data access layer for employees
@@ -221,19 +227,56 @@ func (r *repository) UpdateEmployee(ctx context.Context, id int, userID int, req
 }
 
 // DeleteEmployee deletes an employee
+// If the employee is a manager, their clients are handed over to the director
+// (left without a manager) and the manager profile is removed. Managers with
+// commission history cannot be deleted.
 func (r *repository) DeleteEmployee(ctx context.Context, id int, userID int) error {
-	query := "DELETE FROM employees WHERE id = $1 AND user_id = $2"
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to start transaction: %w", err)
+	}
+	defer tx.Rollback(ctx)
 
-	result, err := r.db.Exec(ctx, query, id, userID)
+	var managerID *int
+	err = tx.QueryRow(ctx, `SELECT id FROM managers WHERE employee_id = $1 AND user_id = $2 FOR UPDATE`, id, userID).Scan(&managerID)
+	if err != nil && err != pgx.ErrNoRows {
+		return fmt.Errorf("failed to load manager profile: %w", err)
+	}
+
+	if managerID != nil {
+		var commissions int
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM manager_commissions WHERE manager_id = $1`, *managerID).Scan(&commissions); err != nil {
+			return fmt.Errorf("failed to check manager commissions: %w", err)
+		}
+		if commissions > 0 {
+			return ErrManagerHasCommissions
+		}
+		var directorID int
+		if _, err := tx.Exec(ctx, `INSERT INTO managers(user_id,name,fixed_salary,commission_percent_default,is_active,is_director,created_at,updated_at)
+			VALUES($1,'Директор',0,0,TRUE,TRUE,NOW(),NOW()) ON CONFLICT (user_id) WHERE is_director DO NOTHING`, userID); err != nil {
+			return fmt.Errorf("failed to ensure director profile: %w", err)
+		}
+		if err := tx.QueryRow(ctx, `SELECT id FROM managers WHERE user_id = $1 AND is_director`, userID).Scan(&directorID); err != nil {
+			return fmt.Errorf("failed to load director profile: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE clients SET manager_id = $3, responsible_manager_id = $3, commission_percent = NULL, updated_at = NOW()
+			WHERE user_id = $1 AND (manager_id = $2 OR responsible_manager_id = $2)`, userID, *managerID, directorID); err != nil {
+			return fmt.Errorf("failed to move manager clients to director: %w", err)
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM managers WHERE id = $1 AND user_id = $2`, *managerID, userID); err != nil {
+			return fmt.Errorf("failed to delete manager profile: %w", err)
+		}
+	}
+
+	result, err := tx.Exec(ctx, "DELETE FROM employees WHERE id = $1 AND user_id = $2", id, userID)
 	if err != nil {
 		return fmt.Errorf("failed to delete employee: %w", err)
 	}
-
 	if result.RowsAffected() == 0 {
-		return fmt.Errorf("employee not found")
+		return ErrEmployeeNotFound
 	}
 
-	return nil
+	return tx.Commit(ctx)
 }
 
 // GetEmployeesByRole retrieves employees filtered by role

@@ -202,7 +202,8 @@ func (r *repository) UpsertSalary(ctx context.Context, userID int, s *Salary) (*
 
 func (r *repository) GetApprovedHours(ctx context.Context, userID, employeeID int, month time.Time) (float64, float64, error) {
 	var planned, worked float64
-	err := r.db.QueryRow(ctx, `SELECT planned_hours,worked_hours FROM timesheet_month_approvals WHERE user_id=$1 AND employee_id=$2 AND month=$3 AND status='approved'`, userID, employeeID, month).Scan(&planned, &worked)
+	err := r.db.QueryRow(ctx, `SELECT COALESCE((SELECT n.norm_hours FROM work_norm_months n WHERE n.year=EXTRACT(YEAR FROM a.month)::smallint AND n.month=EXTRACT(MONTH FROM a.month)::smallint), a.planned_hours), a.worked_hours
+		FROM timesheet_month_approvals a WHERE a.user_id=$1 AND a.employee_id=$2 AND a.month=$3 AND a.status='approved'`, userID, employeeID, month).Scan(&planned, &worked)
 	if err == pgx.ErrNoRows {
 		return 0, 0, fmt.Errorf("timesheet is not approved")
 	}
