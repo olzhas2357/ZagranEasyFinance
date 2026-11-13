@@ -56,7 +56,7 @@ func (s *service) GetMonthlyPlans(ctx context.Context, userID int, managerID *in
 func (s *service) UpdateMonthlyPlan(ctx context.Context, userID, managerID int, req *UpdateMonthlyPlanRequest) error {
 	if req.PlannedRevenue < 0 || req.PlannedClients < 0 || req.PlannedSales < 0 ||
 		hasNegative(req.PlannedDailyCalls, req.PlannedDailyFollowups, req.PlannedDailyQualifiedLeads, req.PlannedDailyMeetings,
-			req.PlannedWeeklySuccessfulMeetings, req.ActualSuccessfulMeetings) {
+			req.PlannedWeeklySuccessfulMeetings, req.PlannedDailyNewLeads, req.PlannedDailySuccessfulMeetings, req.ActualSuccessfulMeetings) {
 		return fmt.Errorf("plan values must not be negative")
 	}
 	return s.repo.UpsertMonthlyPlan(ctx, userID, managerID, req)
@@ -76,7 +76,9 @@ func (s *service) GetDailyActivities(ctx context.Context, userID int, managerID 
 }
 
 func (s *service) UpsertDailyActivity(ctx context.Context, userID, managerID int, req *UpsertDailyActivityRequest) error {
-	if req.Calls < 0 || req.Followups < 0 || req.QualifiedLeads < 0 || req.ScheduledMeetings < 0 {
+	if (req.NewLeads != nil && *req.NewLeads < 0) || req.ProcessedLeads < 0 || req.UnprocessedLeads < 0 ||
+		req.Calls < 0 || req.Followups < 0 || req.QualifiedLeads < 0 ||
+		req.ScheduledMeetings < 0 || req.SuccessfulMeetings < 0 {
 		return fmt.Errorf("daily activity values must not be negative")
 	}
 	if _, err := time.Parse("2006-01-02", req.Date); err != nil {
@@ -124,15 +126,19 @@ type weightedMetric struct {
 }
 
 func calculateCompletionPercent(plan *MonthlyPlan, weights *ManagerKPIWeights, daysInMonth int) float64 {
+	successfulMeetingsTarget := float64(plan.PlannedDailySuccessfulMeetings * daysInMonth)
+	if plan.PlannedWeeklySuccessfulMeetings > 0 {
+		successfulMeetingsTarget = float64(plan.PlannedWeeklySuccessfulMeetings*daysInMonth) / 7
+	}
+
 	metrics := []weightedMetric{
 		{plan.ActualRevenue, plan.PlannedRevenue, weights.Revenue},
-		{float64(plan.ActualClients), float64(plan.PlannedClients), weights.NewLeads},
 		{float64(plan.ActualSales), float64(plan.PlannedSales), weights.Deals},
 		{float64(plan.ActualCalls), float64(plan.PlannedDailyCalls * daysInMonth), weights.Calls},
 		{float64(plan.ActualFollowups), float64(plan.PlannedDailyFollowups * daysInMonth), weights.Followups},
 		{float64(plan.ActualQualifiedLeads), float64(plan.PlannedDailyQualifiedLeads * daysInMonth), weights.QualifiedLeads},
 		{float64(plan.ActualMeetings), float64(plan.PlannedDailyMeetings * daysInMonth), weights.ScheduledMeetings},
-		{float64(plan.ActualSuccessfulMeetings), float64(plan.PlannedWeeklySuccessfulMeetings) * float64(daysInMonth) / 7, weights.SuccessfulMeetings},
+		{float64(plan.ActualSuccessfulMeetings), successfulMeetingsTarget, weights.SuccessfulMeetings},
 	}
 	var weightedTotal, activeWeight float64
 	for _, metric := range metrics {

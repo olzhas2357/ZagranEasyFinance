@@ -67,3 +67,16 @@ func TestCanEditManagerKPIWeights(t *testing.T) {
 		}
 	}
 }
+
+func TestCanAssignManagerLeads(t *testing.T) {
+	for _, role := range []string{"owner", "admin", "director", "operations_director", "sales_head"} {
+		if !CanAssignManagerLeads(role) {
+			t.Errorf("expected %q to assign manager leads", role)
+		}
+	}
+	for _, role := range []string{"manager", "accountant", "viewer"} {
+		if CanAssignManagerLeads(role) {
+			t.Errorf("did not expect %q to assign manager leads", role)
+		}
+	}
+}

@@ -67,6 +67,7 @@ export interface ManagerMonthlyPlan {
   actual_revenue: number;
   planned_clients: number;
   actual_clients: number;
+  planned_daily_new_leads: number;
   planned_sales: number;
   actual_sales: number;
   planned_daily_calls: number;
@@ -78,6 +79,7 @@ export interface ManagerMonthlyPlan {
   planned_daily_meetings: number;
   actual_meetings: number;
   planned_weekly_successful_meetings: number;
+  planned_daily_successful_meetings: number;
   actual_successful_meetings: number;
   completion_percent: number;
 }
@@ -86,10 +88,30 @@ export interface ManagerDailyActivity {
   manager_id: number;
   name: string;
   date: string;
+  new_leads: number;
+  processed_leads: number;
+  unprocessed_leads: number;
   calls: number;
   followups: number;
   qualified_leads: number;
   scheduled_meetings: number;
+  successful_meetings: number;
+  deals_with_prepayment: number;
+  prepayment_amount: number;
+  fully_paid_deals: number;
+  full_payment_amount: number;
+}
+
+export interface SaveManagerDailyActivityRequest {
+  date: string;
+  new_leads?: number;
+  processed_leads: number;
+  unprocessed_leads: number;
+  calls: number;
+  followups: number;
+  qualified_leads: number;
+  scheduled_meetings: number;
+  successful_meetings: number;
 }
 
 export interface ManagerKPIWeights {
@@ -159,13 +181,14 @@ class ManagersApiClient {
     month: string;
     planned_revenue: number;
     planned_clients: number;
+    planned_daily_new_leads: number;
     planned_sales: number;
     planned_daily_calls: number;
     planned_daily_followups: number;
     planned_daily_qualified_leads: number;
     planned_daily_meetings: number;
     planned_weekly_successful_meetings: number;
-    actual_successful_meetings: number;
+    planned_daily_successful_meetings: number;
   }): Promise<void> {
     await this.client.put(`/plans/${managerId}`,data);
   }
@@ -175,7 +198,7 @@ class ManagersApiClient {
     return response.data || [];
   }
 
-  async saveDailyActivity(managerId: number, data: Omit<ManagerDailyActivity, 'manager_id' | 'name'>): Promise<void> {
+  async saveDailyActivity(managerId: number, data: SaveManagerDailyActivityRequest): Promise<void> {
     await this.client.put(`/activity/${managerId}`, data);
   }
 

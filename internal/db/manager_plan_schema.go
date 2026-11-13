@@ -47,6 +47,8 @@ ALTER TABLE manager_monthly_plans ADD COLUMN IF NOT EXISTS planned_daily_qualifi
 ALTER TABLE manager_monthly_plans ADD COLUMN IF NOT EXISTS planned_daily_meetings INT NOT NULL DEFAULT 0 CHECK(planned_daily_meetings>=0);
 ALTER TABLE manager_monthly_plans ADD COLUMN IF NOT EXISTS planned_weekly_successful_meetings INT NOT NULL DEFAULT 0 CHECK(planned_weekly_successful_meetings>=0);
 ALTER TABLE manager_monthly_plans ADD COLUMN IF NOT EXISTS actual_successful_meetings INT NOT NULL DEFAULT 0 CHECK(actual_successful_meetings>=0);
+ALTER TABLE manager_monthly_plans ADD COLUMN IF NOT EXISTS planned_daily_new_leads INT NOT NULL DEFAULT 0 CHECK(planned_daily_new_leads>=0);
+ALTER TABLE manager_monthly_plans ADD COLUMN IF NOT EXISTS planned_daily_successful_meetings INT NOT NULL DEFAULT 0 CHECK(planned_daily_successful_meetings>=0);
 
 CREATE TABLE IF NOT EXISTS manager_daily_activity (
   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -56,9 +58,29 @@ CREATE TABLE IF NOT EXISTS manager_daily_activity (
   followups INT NOT NULL DEFAULT 0 CHECK(followups>=0),
   qualified_leads INT NOT NULL DEFAULT 0 CHECK(qualified_leads>=0),
   scheduled_meetings INT NOT NULL DEFAULT 0 CHECK(scheduled_meetings>=0),
+  successful_meetings INT NOT NULL DEFAULT 0 CHECK(successful_meetings>=0),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   PRIMARY KEY(user_id,manager_id,activity_date)
 );
+ALTER TABLE manager_daily_activity ADD COLUMN IF NOT EXISTS successful_meetings INT NOT NULL DEFAULT 0 CHECK(successful_meetings>=0);
+ALTER TABLE manager_daily_activity ADD COLUMN IF NOT EXISTS new_leads INT;
+ALTER TABLE manager_daily_activity ADD COLUMN IF NOT EXISTS processed_leads INT NOT NULL DEFAULT 0 CHECK(processed_leads>=0);
+ALTER TABLE manager_daily_activity ADD COLUMN IF NOT EXISTS unprocessed_leads INT NOT NULL DEFAULT 0 CHECK(unprocessed_leads>=0);
+UPDATE manager_daily_activity SET new_leads=0 WHERE new_leads IS NULL;
+ALTER TABLE manager_daily_activity ALTER COLUMN new_leads SET DEFAULT 0;
+ALTER TABLE manager_daily_activity ALTER COLUMN new_leads SET NOT NULL;
+DO $manager_activity_constraints$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname='manager_daily_activity_new_leads_check'
+      AND conrelid='manager_daily_activity'::regclass
+  ) THEN
+    ALTER TABLE manager_daily_activity
+      ADD CONSTRAINT manager_daily_activity_new_leads_check CHECK(new_leads>=0);
+  END IF;
+END;
+$manager_activity_constraints$;
 CREATE INDEX IF NOT EXISTS idx_manager_daily_activity_date ON manager_daily_activity(user_id,activity_date);
 
 CREATE TABLE IF NOT EXISTS manager_kpi_weights (

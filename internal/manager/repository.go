@@ -35,11 +35,24 @@ func (r *repository) GetMonthlyPlans(ctx context.Context, userID int, managerID 
 		  WHERE c.responsible_manager_id=m.id AND t.user_id=m.user_id AND t.type='income'
 		    AND t.date >= $2::date AND t.date < ($2::date+INTERVAL '1 month')),0),
 		COALESCE(p.planned_clients,0),
-		(SELECT COUNT(*) FROM clients c WHERE c.responsible_manager_id=m.id AND c.user_id=m.user_id
-		  AND c.created_at >= $2::date AND c.created_at < ($2::date+INTERVAL '1 month')),
+		COALESCE((SELECT SUM(a.new_leads) FROM manager_daily_activity a
+		  WHERE a.user_id=m.user_id AND a.manager_id=m.id
+		    AND a.activity_date >= $2::date AND a.activity_date < ($2::date+INTERVAL '1 month')),0),
+		COALESCE(p.planned_daily_new_leads,0),
 		COALESCE(p.planned_sales,0),
-		(SELECT COUNT(*) FROM clients c WHERE c.responsible_manager_id=m.id AND c.user_id=m.user_id
-		  AND c.completed_at >= $2::date AND c.completed_at < ($2::date+INTERVAL '1 month')),
+		(SELECT COUNT(*) FROM (
+		  SELECT DISTINCT h.client_id
+		  FROM clients_stage_history h JOIN clients c ON c.id=h.client_id
+		  WHERE c.responsible_manager_id=m.id AND c.user_id=m.user_id
+		    AND h.to_funnel='support' AND h.to_stage=1
+		    AND h.changed_at >= $2::date AND h.changed_at < ($2::date+INTERVAL '1 month')
+		  UNION
+		  SELECT c.id
+		  FROM clients c
+		  WHERE c.responsible_manager_id=m.id AND c.user_id=m.user_id
+		    AND c.funnel='support'
+		    AND c.created_at >= $2::date AND c.created_at < ($2::date+INTERVAL '1 month')
+		) signed_deals),
 		COALESCE(p.planned_daily_calls,0),
 		COALESCE((SELECT SUM(a.calls) FROM manager_daily_activity a WHERE a.manager_id=m.id AND a.user_id=m.user_id AND a.activity_date >= $2::date AND a.activity_date < ($2::date+INTERVAL '1 month')),0),
 		COALESCE(p.planned_daily_followups,0),
@@ -48,7 +61,9 @@ func (r *repository) GetMonthlyPlans(ctx context.Context, userID int, managerID 
 		COALESCE((SELECT SUM(a.qualified_leads) FROM manager_daily_activity a WHERE a.manager_id=m.id AND a.user_id=m.user_id AND a.activity_date >= $2::date AND a.activity_date < ($2::date+INTERVAL '1 month')),0),
 		COALESCE(p.planned_daily_meetings,0),
 		COALESCE((SELECT SUM(a.scheduled_meetings) FROM manager_daily_activity a WHERE a.manager_id=m.id AND a.user_id=m.user_id AND a.activity_date >= $2::date AND a.activity_date < ($2::date+INTERVAL '1 month')),0),
-		COALESCE(p.planned_weekly_successful_meetings,0),COALESCE(p.actual_successful_meetings,0)
+		COALESCE(p.planned_weekly_successful_meetings,0),
+		COALESCE((SELECT SUM(a.successful_meetings) FROM manager_daily_activity a WHERE a.manager_id=m.id AND a.user_id=m.user_id AND a.activity_date >= $2::date AND a.activity_date < ($2::date+INTERVAL '1 month')),0),
+		COALESCE(p.planned_daily_successful_meetings,0)
 		FROM managers m LEFT JOIN manager_monthly_plans p
 		  ON p.manager_id=m.id AND p.user_id=m.user_id AND p.month=$2::date
 		WHERE m.user_id=$1 AND m.is_active=TRUE`
@@ -68,11 +83,11 @@ func (r *repository) GetMonthlyPlans(ctx context.Context, userID int, managerID 
 		item := &MonthlyPlan{}
 		if err := rows.Scan(
 			&item.ManagerID, &item.Name, &item.Month, &item.PlannedRevenue, &item.ActualRevenue,
-			&item.PlannedClients, &item.ActualClients, &item.PlannedSales, &item.ActualSales,
+			&item.PlannedClients, &item.ActualClients, &item.PlannedDailyNewLeads, &item.PlannedSales, &item.ActualSales,
 			&item.PlannedDailyCalls, &item.ActualCalls, &item.PlannedDailyFollowups, &item.ActualFollowups,
 			&item.PlannedDailyQualifiedLeads, &item.ActualQualifiedLeads,
 			&item.PlannedDailyMeetings, &item.ActualMeetings,
-			&item.PlannedWeeklySuccessfulMeetings, &item.ActualSuccessfulMeetings,
+			&item.PlannedWeeklySuccessfulMeetings, &item.ActualSuccessfulMeetings, &item.PlannedDailySuccessfulMeetings,
 		); err != nil {
 			return nil, err
 		}
@@ -90,9 +105,10 @@ func (r *repository) UpsertMonthlyPlan(ctx context.Context, userID, managerID in
 		user_id,manager_id,month,planned_revenue,planned_clients,planned_sales,
 		planned_daily_calls,planned_daily_followups,
 		planned_daily_qualified_leads,planned_daily_meetings,
-		planned_weekly_successful_meetings,actual_successful_meetings)
+		planned_weekly_successful_meetings,actual_successful_meetings,
+		planned_daily_new_leads,planned_daily_successful_meetings)
 		SELECT $1,m.id,$3,$4,$5,$6,COALESCE($7,0),COALESCE($8,0),COALESCE($9,0),COALESCE($10,0),
-		  COALESCE($11,0),COALESCE($12,0)
+		  COALESCE($11,0),COALESCE($12,0),COALESCE($13,0),COALESCE($14,0)
 		FROM managers m WHERE m.id=$2 AND m.user_id=$1
 		ON CONFLICT(user_id,manager_id,month) DO UPDATE SET planned_revenue=EXCLUDED.planned_revenue,
 		planned_clients=EXCLUDED.planned_clients,planned_sales=EXCLUDED.planned_sales,
@@ -102,10 +118,12 @@ func (r *repository) UpsertMonthlyPlan(ctx context.Context, userID, managerID in
 		planned_daily_meetings=CASE WHEN $10::int IS NULL THEN manager_monthly_plans.planned_daily_meetings ELSE EXCLUDED.planned_daily_meetings END,
 		planned_weekly_successful_meetings=CASE WHEN $11::int IS NULL THEN manager_monthly_plans.planned_weekly_successful_meetings ELSE EXCLUDED.planned_weekly_successful_meetings END,
 		actual_successful_meetings=CASE WHEN $12::int IS NULL THEN manager_monthly_plans.actual_successful_meetings ELSE EXCLUDED.actual_successful_meetings END,
+		planned_daily_new_leads=CASE WHEN $13::int IS NULL THEN manager_monthly_plans.planned_daily_new_leads ELSE EXCLUDED.planned_daily_new_leads END,
+		planned_daily_successful_meetings=CASE WHEN $14::int IS NULL THEN manager_monthly_plans.planned_daily_successful_meetings ELSE EXCLUDED.planned_daily_successful_meetings END,
 		updated_at=NOW()`,
 		userID, managerID, month, req.PlannedRevenue, req.PlannedClients, req.PlannedSales,
 		req.PlannedDailyCalls, req.PlannedDailyFollowups, req.PlannedDailyQualifiedLeads, req.PlannedDailyMeetings,
-		req.PlannedWeeklySuccessfulMeetings, req.ActualSuccessfulMeetings)
+		req.PlannedWeeklySuccessfulMeetings, req.ActualSuccessfulMeetings, req.PlannedDailyNewLeads, req.PlannedDailySuccessfulMeetings)
 	if err != nil {
 		return err
 	}
@@ -116,10 +134,41 @@ func (r *repository) UpsertMonthlyPlan(ctx context.Context, userID, managerID in
 }
 
 func (r *repository) GetDailyActivities(ctx context.Context, userID int, managerID *int, date time.Time) ([]*DailyActivity, error) {
-	query := `SELECT m.id,m.name,to_char($2::date,'YYYY-MM-DD'),
-		COALESCE(a.calls,0),COALESCE(a.followups,0),COALESCE(a.qualified_leads,0),COALESCE(a.scheduled_meetings,0)
+	query := `WITH prepayment_activity AS (
+		SELECT c.responsible_manager_id AS manager_id,COUNT(*) AS deals_with_prepayment,
+			COALESCE(SUM(c.initial_deposit),0) AS prepayment_amount
+		FROM clients c
+		WHERE c.user_id=$1 AND c.responsible_manager_id IS NOT NULL AND c.initial_deposit>0
+		  AND COALESCE(c.initial_deposit_date,c.created_at::date)=$2::date
+		GROUP BY c.responsible_manager_id
+	), payment_events AS (
+		SELECT c.responsible_manager_id AS manager_id,c.id AS client_id,c.contract_amount,
+			t.date AS payment_date,t.amount_base,
+			SUM(t.amount_base) OVER (PARTITION BY c.id ORDER BY t.date,t.id) AS paid_to_date
+		FROM clients c JOIN transactions t ON t.client_id=c.id AND t.user_id=c.user_id
+		WHERE c.user_id=$1 AND c.responsible_manager_id IS NOT NULL
+		  AND t.type='income' AND t.date <= $2::date
+	), full_payment_activity AS (
+		SELECT manager_id,COUNT(*) AS fully_paid_deals,COALESCE(SUM(amount_base),0) AS full_payment_amount
+		FROM (
+			SELECT manager_id,client_id,contract_amount,payment_date,amount_base,paid_to_date,
+				paid_to_date-amount_base AS previously_paid
+			FROM payment_events
+		) payments
+		WHERE payment_date=$2::date AND contract_amount>0
+		  AND previously_paid<contract_amount AND paid_to_date>=contract_amount
+		GROUP BY manager_id
+		)
+		SELECT m.id,m.name,to_char($2::date,'YYYY-MM-DD'),
+			COALESCE(a.new_leads,0),COALESCE(a.processed_leads,0),COALESCE(a.unprocessed_leads,0),
+			COALESCE(a.calls,0),COALESCE(a.followups,0),COALESCE(a.qualified_leads,0),
+			COALESCE(a.scheduled_meetings,0),COALESCE(a.successful_meetings,0),
+			COALESCE(prepayments.deals_with_prepayment,0),COALESCE(prepayments.prepayment_amount,0),
+			COALESCE(full_payments.fully_paid_deals,0),COALESCE(full_payments.full_payment_amount,0)
 		FROM managers m LEFT JOIN manager_daily_activity a
 		  ON a.manager_id=m.id AND a.user_id=m.user_id AND a.activity_date=$2::date
+		LEFT JOIN prepayment_activity prepayments ON prepayments.manager_id=m.id
+		LEFT JOIN full_payment_activity full_payments ON full_payments.manager_id=m.id
 		WHERE m.user_id=$1 AND m.is_active=TRUE`
 	args := []interface{}{userID, date}
 	if managerID != nil {
@@ -135,7 +184,12 @@ func (r *repository) GetDailyActivities(ctx context.Context, userID int, manager
 	result := make([]*DailyActivity, 0)
 	for rows.Next() {
 		item := &DailyActivity{}
-		if err := rows.Scan(&item.ManagerID, &item.Name, &item.Date, &item.Calls, &item.Followups, &item.QualifiedLeads, &item.ScheduledMeetings); err != nil {
+		if err := rows.Scan(
+			&item.ManagerID, &item.Name, &item.Date, &item.NewLeads, &item.ProcessedLeads,
+			&item.UnprocessedLeads, &item.Calls, &item.Followups, &item.QualifiedLeads,
+			&item.ScheduledMeetings, &item.SuccessfulMeetings, &item.DealsWithPrepayment,
+			&item.PrepaymentAmount, &item.FullyPaidDeals, &item.FullPaymentAmount,
+		); err != nil {
 			return nil, err
 		}
 		result = append(result, item)
@@ -148,13 +202,20 @@ func (r *repository) UpsertDailyActivity(ctx context.Context, userID, managerID 
 	if err != nil {
 		return fmt.Errorf("date must be YYYY-MM-DD")
 	}
+	var newLeads interface{}
+	if req.NewLeads != nil {
+		newLeads = *req.NewLeads
+	}
 	result, err := r.db.Exec(ctx, `INSERT INTO manager_daily_activity(
-		user_id,manager_id,activity_date,calls,followups,qualified_leads,scheduled_meetings)
-		SELECT $1,m.id,$3,$4,$5,$6,$7 FROM managers m WHERE m.id=$2 AND m.user_id=$1
+		user_id,manager_id,activity_date,new_leads,processed_leads,unprocessed_leads,calls,followups,qualified_leads,scheduled_meetings,successful_meetings)
+		SELECT $1,m.id,$3,COALESCE($4,0),$5,$6,$7,$8,$9,$10,$11 FROM managers m WHERE m.id=$2 AND m.user_id=$1
 		ON CONFLICT(user_id,manager_id,activity_date) DO UPDATE SET
+		new_leads=CASE WHEN $4::int IS NULL THEN manager_daily_activity.new_leads ELSE EXCLUDED.new_leads END,
+		processed_leads=EXCLUDED.processed_leads,unprocessed_leads=EXCLUDED.unprocessed_leads,
 		calls=EXCLUDED.calls,followups=EXCLUDED.followups,qualified_leads=EXCLUDED.qualified_leads,
-		scheduled_meetings=EXCLUDED.scheduled_meetings,updated_at=NOW()`,
-		userID, managerID, date, req.Calls, req.Followups, req.QualifiedLeads, req.ScheduledMeetings)
+		scheduled_meetings=EXCLUDED.scheduled_meetings,successful_meetings=EXCLUDED.successful_meetings,updated_at=NOW()`,
+		userID, managerID, date, newLeads, req.ProcessedLeads, req.UnprocessedLeads,
+		req.Calls, req.Followups, req.QualifiedLeads, req.ScheduledMeetings, req.SuccessfulMeetings)
 	if err != nil {
 		return fmt.Errorf("save manager daily activity: %w", err)
 	}

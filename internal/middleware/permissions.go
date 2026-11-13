@@ -52,6 +52,10 @@ func CanEditManagerKPIWeights(role string) bool {
 	return role == "owner" || role == "admin" || role == "director"
 }
 
+func CanAssignManagerLeads(role string) bool {
+	return role != "manager" && Can(role, "managers", "write")
+}
+
 func RequireResource(resource string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

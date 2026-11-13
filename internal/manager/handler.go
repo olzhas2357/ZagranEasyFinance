@@ -108,6 +108,10 @@ func (h *Handler) UpsertDailyActivity(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
+	if req.NewLeads != nil && !middleware.CanAssignManagerLeads(middleware.GetRole(r.Context())) {
+		http.Error(w, "only a director or authorized sales lead can record assigned new leads", http.StatusForbidden)
+		return
+	}
 	if err := h.service.UpsertDailyActivity(r.Context(), uid, id, &req); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -119,6 +123,10 @@ func (h *Handler) UpdateMonthlyPlan(w http.ResponseWriter, r *http.Request) {
 	uid, ok := userID(r)
 	if !ok {
 		http.Error(w, "Unauthorized", 401)
+		return
+	}
+	if middleware.GetRole(r.Context()) == "manager" {
+		http.Error(w, "only a manager with plan-editing permission can update plans", http.StatusForbidden)
 		return
 	}
 	id, err := strconv.Atoi(chi.URLParam(r, "id"))

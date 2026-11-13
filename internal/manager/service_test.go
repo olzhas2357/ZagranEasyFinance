@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestCalculateCompletionPercentUsesCalendarTargetsAndActiveWeights(t *testing.T) {
+func TestCalculateCompletionPercentUsesConfiguredTargetsAndActiveWeights(t *testing.T) {
 	plan := &MonthlyPlan{
 		PlannedRevenue:                  100,
 		ActualRevenue:                   50,
@@ -24,8 +24,24 @@ func TestCalculateCompletionPercentUsesCalendarTargetsAndActiveWeights(t *testin
 	}
 
 	got := calculateCompletionPercent(plan, weights, 31)
-	if math.Abs(got-130) > 0.001 {
-		t.Fatalf("calculateCompletionPercent() = %.3f, want 130", got)
+	if math.Abs(got-(120.0/90.0*100)) > 0.001 {
+		t.Fatalf("calculateCompletionPercent() = %.3f, want %.3f", got, 120.0/90.0*100)
+	}
+}
+
+func TestCalculateCompletionPercentDoesNotRequireNewLeadMinimum(t *testing.T) {
+	plan := &MonthlyPlan{
+		PlannedRevenue:       100,
+		ActualRevenue:        100,
+		PlannedClients:       500,
+		PlannedDailyNewLeads: 50,
+		ActualClients:        2,
+	}
+	weights := &ManagerKPIWeights{Revenue: 50, NewLeads: 50}
+
+	got := calculateCompletionPercent(plan, weights, 30)
+	if math.Abs(got-100) > 0.001 {
+		t.Fatalf("calculateCompletionPercent() = %.3f, want 100 without a new-lead target", got)
 	}
 }
 
