@@ -22,6 +22,10 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Get("/notifications", h.GetNotifications)
 	r.Get("/plans", h.GetMonthlyPlans)
 	r.Put("/plans/{id}", h.UpdateMonthlyPlan)
+	r.Get("/activity", h.GetDailyActivities)
+	r.Put("/activity/{id}", h.UpsertDailyActivity)
+	r.Get("/plan-weights", h.GetKPIWeights)
+	r.Put("/plan-weights", h.UpdateKPIWeights)
 	r.Patch("/notifications/{notificationID}/read", h.MarkNotificationRead)
 	r.Get("/{id}", h.Get)
 	r.Get("/{id}/salary-report", h.GetManagerSalaryReport)
@@ -53,6 +57,64 @@ func (h *Handler) GetMonthlyPlans(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, items)
 }
 
+func (h *Handler) GetDailyActivities(w http.ResponseWriter, r *http.Request) {
+	uid, ok := userID(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	date, err := time.Parse("2006-01-02", r.URL.Query().Get("date"))
+	if err != nil {
+		http.Error(w, "date must be YYYY-MM-DD", http.StatusBadRequest)
+		return
+	}
+	filter, err := h.managerFilter(r, uid)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusForbidden)
+		return
+	}
+	items, err := h.service.GetDailyActivities(r.Context(), uid, filter, date)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, items)
+}
+
+func (h *Handler) UpsertDailyActivity(w http.ResponseWriter, r *http.Request) {
+	uid, ok := userID(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	id, err := strconv.Atoi(chi.URLParam(r, "id"))
+	if err != nil {
+		http.Error(w, "Invalid manager ID", http.StatusBadRequest)
+		return
+	}
+	if middleware.GetRole(r.Context()) == "manager" {
+		filter, resolveErr := h.managerFilter(r, uid)
+		if resolveErr != nil {
+			http.Error(w, resolveErr.Error(), http.StatusForbidden)
+			return
+		}
+		if filter == nil || *filter != id {
+			http.Error(w, "access denied", http.StatusForbidden)
+			return
+		}
+	}
+	var req UpsertDailyActivityRequest
+	if json.NewDecoder(r.Body).Decode(&req) != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	if err := h.service.UpsertDailyActivity(r.Context(), uid, id, &req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *Handler) UpdateMonthlyPlan(w http.ResponseWriter, r *http.Request) {
 	uid, ok := userID(r)
 	if !ok {
@@ -71,6 +133,42 @@ func (h *Handler) UpdateMonthlyPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := h.service.UpdateMonthlyPlan(r.Context(), uid, id, &req); err != nil {
 		http.Error(w, err.Error(), 400)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) GetKPIWeights(w http.ResponseWriter, r *http.Request) {
+	uid, ok := userID(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	weights, err := h.service.GetKPIWeights(r.Context(), uid)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, weights)
+}
+
+func (h *Handler) UpdateKPIWeights(w http.ResponseWriter, r *http.Request) {
+	uid, ok := userID(r)
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+	if !middleware.CanEditManagerKPIWeights(middleware.GetRole(r.Context())) {
+		http.Error(w, "access denied", http.StatusForbidden)
+		return
+	}
+	var weights ManagerKPIWeights
+	if json.NewDecoder(r.Body).Decode(&weights) != nil {
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	if err := h.service.UpdateKPIWeights(r.Context(), uid, &weights); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

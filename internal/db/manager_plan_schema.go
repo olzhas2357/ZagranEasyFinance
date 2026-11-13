@@ -40,6 +40,34 @@ CREATE TABLE IF NOT EXISTS manager_monthly_plans (
   UNIQUE(user_id,manager_id,month)
 );
 CREATE INDEX IF NOT EXISTS idx_manager_monthly_plans_month ON manager_monthly_plans(user_id,month);
+
+ALTER TABLE manager_monthly_plans ADD COLUMN IF NOT EXISTS planned_daily_calls INT NOT NULL DEFAULT 0 CHECK(planned_daily_calls>=0);
+ALTER TABLE manager_monthly_plans ADD COLUMN IF NOT EXISTS planned_daily_followups INT NOT NULL DEFAULT 0 CHECK(planned_daily_followups>=0);
+ALTER TABLE manager_monthly_plans ADD COLUMN IF NOT EXISTS planned_daily_qualified_leads INT NOT NULL DEFAULT 0 CHECK(planned_daily_qualified_leads>=0);
+ALTER TABLE manager_monthly_plans ADD COLUMN IF NOT EXISTS planned_daily_meetings INT NOT NULL DEFAULT 0 CHECK(planned_daily_meetings>=0);
+ALTER TABLE manager_monthly_plans ADD COLUMN IF NOT EXISTS planned_weekly_successful_meetings INT NOT NULL DEFAULT 0 CHECK(planned_weekly_successful_meetings>=0);
+ALTER TABLE manager_monthly_plans ADD COLUMN IF NOT EXISTS actual_successful_meetings INT NOT NULL DEFAULT 0 CHECK(actual_successful_meetings>=0);
+
+CREATE TABLE IF NOT EXISTS manager_daily_activity (
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  manager_id INT NOT NULL REFERENCES managers(id) ON DELETE CASCADE,
+  activity_date DATE NOT NULL,
+  calls INT NOT NULL DEFAULT 0 CHECK(calls>=0),
+  followups INT NOT NULL DEFAULT 0 CHECK(followups>=0),
+  qualified_leads INT NOT NULL DEFAULT 0 CHECK(qualified_leads>=0),
+  scheduled_meetings INT NOT NULL DEFAULT 0 CHECK(scheduled_meetings>=0),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY(user_id,manager_id,activity_date)
+);
+CREATE INDEX IF NOT EXISTS idx_manager_daily_activity_date ON manager_daily_activity(user_id,activity_date);
+
+CREATE TABLE IF NOT EXISTS manager_kpi_weights (
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  metric_key TEXT NOT NULL CHECK(metric_key IN ('revenue','new_leads','deals','calls','followups','qualified_leads','scheduled_meetings','successful_meetings')),
+  weight NUMERIC(5,2) NOT NULL DEFAULT 12.5 CHECK(weight>=0 AND weight<=100),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY(user_id,metric_key)
+);
 `
 	if _, err := pool.Exec(ctx, schema); err != nil {
 		return fmt.Errorf("ensure manager plan schema: %w", err)

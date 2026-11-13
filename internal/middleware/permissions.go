@@ -48,12 +48,21 @@ func CanEditManagerCommission(role string) bool {
 	return role == "owner" || role == "admin" || role == "director"
 }
 
+func CanEditManagerKPIWeights(role string) bool {
+	return role == "owner" || role == "admin" || role == "director"
+}
+
 func RequireResource(resource string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			role := GetRole(r.Context())
 			if role == "manager" && resource == "managers" && r.Method == http.MethodPatch &&
 				strings.HasPrefix(r.URL.Path, "/api/managers/notifications/") && strings.HasSuffix(r.URL.Path, "/read") {
+				next.ServeHTTP(w, r)
+				return
+			}
+			if role == "manager" && resource == "managers" && r.Method == http.MethodPut &&
+				strings.HasPrefix(r.URL.Path, "/api/managers/activity/") {
 				next.ServeHTTP(w, r)
 				return
 			}

@@ -1,16 +1,25 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
-import { managersApi, type Manager, type ManagerNotification, type ManagerPaymentSummary, type ManagerMonthlyPlan } from '../api/managersApi';
+import { managersApi, type Manager, type ManagerNotification, type ManagerPaymentSummary, type ManagerMonthlyPlan, type ManagerDailyActivity, type ManagerKPIWeights } from '../api/managersApi';
 import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { currencySymbol, formatMoney } from '../utils/currency';
+
+function normalizeIntegerInput(input: HTMLInputElement): number {
+  const normalized = input.value.replace(/^0+(?=\d)/, '');
+  if (normalized !== input.value) {
+    input.value = normalized;
+  }
+  return Number(normalized) || 0;
+}
 
 export function ManagersPage() {
   const { user, can } = useAuth();
   const navigate = useNavigate();
   const isManager = user?.role === 'manager';
-	const canEditCommission = user?.role === 'owner' || user?.role === 'admin' || user?.role === 'director';
-	const canEditFixedSalary = user?.role === 'owner' || user?.role === 'admin' || user?.role === 'director';
+  const canEditCommission = user?.role === 'owner' || user?.role === 'admin' || user?.role === 'director';
+  const canEditFixedSalary = user?.role === 'owner' || user?.role === 'admin' || user?.role === 'director';
+  const canEditKPIWeights = canEditCommission;
   const [managers, setManagers] = useState<Manager[]>([]);
   const [paymentSummary, setPaymentSummary] = useState<ManagerPaymentSummary[]>([]);
   const [notifications, setNotifications] = useState<ManagerNotification[]>([]);
@@ -18,7 +27,13 @@ export function ManagersPage() {
   const [error, setError] = useState<string | null>(null);
   const now=new Date();
   const [planMonth,setPlanMonth]=useState(`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`);
+  const [activityDate,setActivityDate]=useState(`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`);
   const [plans,setPlans]=useState<ManagerMonthlyPlan[]>([]);
+  const [dailyActivities,setDailyActivities]=useState<ManagerDailyActivity[]>([]);
+  const [kpiWeights,setKpiWeights]=useState<ManagerKPIWeights | null>(null);
+  const [savingPlanId,setSavingPlanId]=useState<number | null>(null);
+  const [savingActivityId,setSavingActivityId]=useState<number | null>(null);
+  const [savingWeights,setSavingWeights]=useState(false);
 
   const errorMessage = (reason: unknown, fallback: string) => {
     if (axios.isAxiosError(reason)) {
@@ -55,9 +70,76 @@ export function ManagersPage() {
 
   useEffect(() => { loadManagers(); }, []);
   useEffect(()=>{managersApi.getMonthlyPlans(planMonth).then(setPlans).catch(reason=>setError(errorMessage(reason,'Не удалось загрузить планы')))},[planMonth]);
+  useEffect(()=>{managersApi.getDailyActivity(activityDate).then(setDailyActivities).catch(reason=>setError(errorMessage(reason,'Не удалось загрузить дневную активность')))},[activityDate]);
+  useEffect(()=>{managersApi.getKPIWeights().then(setKpiWeights).catch(reason=>setError(errorMessage(reason,'Не удалось загрузить веса KPI')))},[]);
 
-  const changePlan=(id:number,field:'planned_revenue'|'planned_clients'|'planned_sales',value:number)=>setPlans(rows=>rows.map(row=>row.manager_id===id?{...row,[field]:value}:row));
-  const savePlan=async(row:ManagerMonthlyPlan)=>{await managersApi.updateMonthlyPlan(row.manager_id,{month:planMonth,planned_revenue:row.planned_revenue,planned_clients:row.planned_clients,planned_sales:row.planned_sales});setPlans(await managersApi.getMonthlyPlans(planMonth));};
+  type EditablePlanField =
+    | 'planned_revenue' | 'planned_clients' | 'planned_sales'
+    | 'planned_daily_calls'
+    | 'planned_daily_followups'
+    | 'planned_daily_qualified_leads'
+    | 'planned_daily_meetings'
+    | 'planned_weekly_successful_meetings' | 'actual_successful_meetings';
+  const changePlan=(id:number,field:EditablePlanField,value:number)=>setPlans(rows=>rows.map(row=>row.manager_id===id?{
+    ...row,[field]:value,
+  }:row));
+  const changeDailyActivity=(id:number,field:'calls'|'followups'|'qualified_leads'|'scheduled_meetings',value:number)=>setDailyActivities(rows=>rows.map(row=>row.manager_id===id?{...row,[field]:value}:row));
+  const saveDailyActivity=async(row:ManagerDailyActivity)=>{
+    setSavingActivityId(row.manager_id);
+    try {
+      await managersApi.saveDailyActivity(row.manager_id,{date:activityDate,calls:row.calls,followups:row.followups,qualified_leads:row.qualified_leads,scheduled_meetings:row.scheduled_meetings});
+      const [activity,monthlyPlans]=await Promise.all([managersApi.getDailyActivity(activityDate),managersApi.getMonthlyPlans(planMonth)]);
+      setDailyActivities(activity);
+      setPlans(monthlyPlans);
+      setError(null);
+    } catch(reason) {
+      setError(errorMessage(reason,'Не удалось сохранить дневную активность'));
+    } finally {
+      setSavingActivityId(null);
+    }
+  };
+  const savePlan=async(row:ManagerMonthlyPlan)=>{
+    setSavingPlanId(row.manager_id);
+    try {
+      await managersApi.updateMonthlyPlan(row.manager_id,{
+        month:planMonth,
+        planned_revenue:row.planned_revenue,
+        planned_clients:row.planned_clients,
+        planned_sales:row.planned_sales,
+        planned_daily_calls:row.planned_daily_calls,
+        planned_daily_followups:row.planned_daily_followups,
+        planned_daily_qualified_leads:row.planned_daily_qualified_leads,
+        planned_daily_meetings:row.planned_daily_meetings,
+        planned_weekly_successful_meetings:row.planned_weekly_successful_meetings,
+        actual_successful_meetings:row.actual_successful_meetings,
+      });
+      setPlans(await managersApi.getMonthlyPlans(planMonth));
+      setError(null);
+    } catch(reason) {
+      setError(errorMessage(reason,'Не удалось сохранить план менеджера'));
+    } finally {
+      setSavingPlanId(null);
+    }
+  };
+  const saveKPIWeights=async()=>{
+    if(!kpiWeights) return;
+    const total=Object.values(kpiWeights).reduce((sum,weight)=>sum+weight,0);
+    if(Math.abs(total-100)>0.01) {
+      setError('Сумма весов KPI должна быть равна 100%');
+      return;
+    }
+    setSavingWeights(true);
+    try {
+      await managersApi.updateKPIWeights(kpiWeights);
+      setPlans(await managersApi.getMonthlyPlans(planMonth));
+      setError(null);
+    } catch(reason) {
+      setError(errorMessage(reason,'Не удалось сохранить веса KPI'));
+    } finally {
+      setSavingWeights(false);
+    }
+  };
+  const changeKPIWeight=(key:keyof ManagerKPIWeights,value:number)=>setKpiWeights(weights=>weights?{...weights,[key]:value}:weights);
   const changeCommission=(id:number,value:number)=>setManagers(rows=>rows.map(row=>row.id===id?{...row,commission_percent_default:value}:row));
   const changeFixedSalary=(id:number,value:number)=>setManagers(rows=>rows.map(row=>row.id===id?{...row,fixed_salary:value}:row));
   const saveCompensation=async(manager:Manager)=>{try{const updated=await managersApi.update(manager.id,{fixed_salary:manager.fixed_salary,commission_percent_default:manager.commission_percent_default});setManagers(rows=>rows.map(row=>row.id===updated.id?updated:row));setError(null);}catch(reason){setError(errorMessage(reason,'Не удалось сохранить оклад и процент менеджера'));}};
@@ -89,7 +171,7 @@ export function ManagersPage() {
       <div className="card p-0 overflow-hidden">
         {loading ? <div className="p-8 text-center text-slate-500">Загрузка менеджеров...</div> : managers.length === 0 ? <div className="p-8 text-center text-slate-500">Менеджеров пока нет</div> : <table className="w-full text-sm">
           <thead className="bg-slate-800/60"><tr><th className="px-6 py-3 text-left text-slate-400">Имя</th><th className="px-6 py-3 text-left text-slate-400">Email</th><th className="px-6 py-3 text-left text-slate-400">Телефон</th><th className="px-6 py-3 text-left text-slate-400">Фикс. зарплата</th><th className="px-6 py-3 text-left text-slate-400">Комиссия, %</th><th className="px-6 py-3"></th></tr></thead>
-          <tbody>{managers.map((manager) => <tr key={manager.id} className="border-t border-slate-800"><td className="px-6 py-4 text-slate-200">{manager.name}</td><td className="px-6 py-4 text-slate-400">{manager.email || '-'}</td><td className="px-6 py-4 text-slate-400">{manager.phone || '-'}</td><td className="px-6 py-4 text-slate-200"><div className="flex items-center gap-2"><input type="number" min="0" step="0.01" disabled={!canEditFixedSalary} value={manager.fixed_salary} onChange={e=>changeFixedSalary(manager.id,Number(e.target.value))} className="w-32 px-2 py-1 bg-slate-800 border border-slate-700 rounded disabled:opacity-60" /><span>{currencySymbol(user?.base_currency_code || 'KZT')}</span></div></td><td className="px-6 py-4 text-slate-200"><input type="number" min="0" max="100" step="0.01" disabled={!canEditCommission} value={manager.commission_percent_default} onChange={e=>changeCommission(manager.id,Number(e.target.value))} className="w-24 px-2 py-1 bg-slate-800 border border-slate-700 rounded disabled:opacity-60" /></td><td className="px-6 py-4">{(canEditFixedSalary||canEditCommission)&&<button onClick={()=>saveCompensation(manager)} className="px-3 py-1 bg-blue-600 rounded text-white">Сохранить</button>}</td></tr>)}</tbody>
+          <tbody>{managers.map((manager) => <tr key={manager.id} className="border-t border-slate-800"><td className="px-6 py-4 text-slate-200">{manager.name}</td><td className="px-6 py-4 text-slate-400">{manager.email || '-'}</td><td className="px-6 py-4 text-slate-400">{manager.phone || '-'}</td><td className="px-6 py-4 text-slate-200"><div className="flex items-center gap-2"><input type="number" min="0" step="0.01" disabled={!canEditFixedSalary} value={manager.fixed_salary} onChange={e=>changeFixedSalary(manager.id,normalizeIntegerInput(e.currentTarget))} className="w-32 px-2 py-1 bg-slate-800 border border-slate-700 rounded disabled:opacity-60" /><span>{currencySymbol(user?.base_currency_code || 'KZT')}</span></div></td><td className="px-6 py-4 text-slate-200"><input type="number" min="0" max="100" step="0.01" disabled={!canEditCommission} value={manager.commission_percent_default} onChange={e=>changeCommission(manager.id,normalizeIntegerInput(e.currentTarget))} className="w-24 px-2 py-1 bg-slate-800 border border-slate-700 rounded disabled:opacity-60" /></td><td className="px-6 py-4">{(canEditFixedSalary||canEditCommission)&&<button onClick={()=>saveCompensation(manager)} className="px-3 py-1 bg-blue-600 rounded text-white">Сохранить</button>}</td></tr>)}</tbody>
         </table>}
       </div>
 
@@ -101,9 +183,32 @@ export function ManagersPage() {
       </div>
 
       <div>
-        <div className="flex items-end justify-between gap-4 mb-3"><div><h2 className="text-lg font-semibold text-slate-200">План-контроль менеджеров</h2><p className="text-xs text-slate-500">Факт рассчитывается автоматически за выбранный месяц</p></div><input type="month" value={planMonth} onChange={e=>setPlanMonth(e.target.value)} className="px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg" /></div>
-        <div className="card p-0 overflow-x-auto"><table className="w-full min-w-[1000px] text-sm"><thead className="bg-slate-800/60"><tr><th className="px-4 py-3 text-left">Менеджер</th><th className="px-4 py-3">Оплаты: план / факт</th><th className="px-4 py-3">Новые клиенты: план / факт</th><th className="px-4 py-3">Сделки: план / факт</th><th className="px-4 py-3">Выполнение</th><th></th></tr></thead><tbody>{plans.map(row=>{const percent=row.planned_revenue>0?row.actual_revenue/row.planned_revenue*100:0;return <tr key={row.manager_id} className="border-t border-slate-800"><td className="px-4 py-3 font-medium">{row.name}</td><td className="px-4 py-3 text-center"><input disabled={isManager||!can('managers','write')} type="number" min="0" value={row.planned_revenue} onChange={e=>changePlan(row.manager_id,'planned_revenue',Number(e.target.value))} className="w-28 px-2 py-1 bg-slate-800 rounded disabled:opacity-60" /> / <span className="text-emerald-300">{formatCurrency(row.actual_revenue)}</span></td><td className="px-4 py-3 text-center"><input disabled={isManager||!can('managers','write')} type="number" min="0" value={row.planned_clients} onChange={e=>changePlan(row.manager_id,'planned_clients',Number(e.target.value))} className="w-16 px-2 py-1 bg-slate-800 rounded disabled:opacity-60" /> / {row.actual_clients}</td><td className="px-4 py-3 text-center"><input disabled={isManager||!can('managers','write')} type="number" min="0" value={row.planned_sales} onChange={e=>changePlan(row.manager_id,'planned_sales',Number(e.target.value))} className="w-16 px-2 py-1 bg-slate-800 rounded disabled:opacity-60" /> / {row.actual_sales}</td><td className={`px-4 py-3 text-center font-semibold ${percent>=100?'text-emerald-300':percent>=80?'text-amber-300':'text-rose-300'}`}>{percent.toFixed(0)}%</td><td className="px-4 py-3">{!isManager&&can('managers','write')&&<button onClick={()=>savePlan(row)} className="px-3 py-1 bg-blue-600 rounded">Сохранить</button>}</td></tr>})}</tbody></table></div>
+        <div className="flex items-end justify-between gap-4 mb-3"><div><h2 className="text-lg font-semibold text-slate-200">План-контроль менеджеров</h2><p className="text-xs text-slate-500">Оплаты, новые лиды и сделки учитываются за месяц; фактическая дневная активность суммируется за месяц</p></div><input type="month" value={planMonth} onChange={e=>setPlanMonth(e.target.value)} className="px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg" /></div>
+        <p className="text-xs text-slate-500 mb-3">Дневные цели умножаются на календарные дни месяца; успешные встречи/созвоны — недельная цель × дни месяца / 7.</p>
+        <div className="card p-0 overflow-x-auto"><table className="w-full min-w-[2400px] text-sm"><thead className="bg-slate-800/60"><tr><th className="px-4 py-3 text-left">Менеджер</th><th className="px-4 py-3">Оплаты: план / факт</th><th className="px-4 py-3">Новые лиды: план / факт</th><th className="px-4 py-3">Сделки: план / факт</th><th className="px-4 py-3">Звонки / день: цель / факт</th><th className="px-4 py-3">Дозвоны / день: цель / факт</th><th className="px-4 py-3">Квалиф. лиды / день: цель / факт</th><th className="px-4 py-3">Назначенные встречи / день: цель / факт</th><th className="px-4 py-3">Успешные встречи/созвоны / нед.: план / факт</th><th className="px-4 py-3">Выполнение</th><th></th></tr></thead><tbody>{plans.map(row=>{const editable=!isManager&&can('managers','write');const goalInput=(field:EditablePlanField,value:number,width='w-20')=><input disabled={!editable} type="number" min="0" step="1" value={value} onChange={e=>changePlan(row.manager_id,field,normalizeIntegerInput(e.currentTarget))} className={`${width} px-2 py-1 bg-slate-800 rounded disabled:opacity-60`} />;return <tr key={row.manager_id} className="border-t border-slate-800"><td className="px-4 py-3 font-medium">{row.name}</td><td className="px-4 py-3 text-center">{goalInput('planned_revenue',row.planned_revenue,'w-28')} / <span className="text-emerald-300">{formatCurrency(row.actual_revenue)}</span></td><td className="px-4 py-3 text-center">{goalInput('planned_clients',row.planned_clients)} / {row.actual_clients}</td><td className="px-4 py-3 text-center">{goalInput('planned_sales',row.planned_sales)} / {row.actual_sales}</td><td className="px-4 py-3 text-center">{goalInput('planned_daily_calls',row.planned_daily_calls)} / {row.actual_calls}</td><td className="px-4 py-3 text-center">{goalInput('planned_daily_followups',row.planned_daily_followups)} / {row.actual_followups}</td><td className="px-4 py-3 text-center">{goalInput('planned_daily_qualified_leads',row.planned_daily_qualified_leads)} / {row.actual_qualified_leads}</td><td className="px-4 py-3 text-center">{goalInput('planned_daily_meetings',row.planned_daily_meetings)} / {row.actual_meetings}</td><td className="px-4 py-3 text-center">{goalInput('planned_weekly_successful_meetings',row.planned_weekly_successful_meetings)} / {row.actual_successful_meetings}</td><td className={`px-4 py-3 text-center font-semibold ${row.completion_percent>=100?'text-emerald-300':row.completion_percent>=80?'text-amber-300':'text-rose-300'}`}>{row.completion_percent.toFixed(0)}%</td><td className="px-4 py-3">{editable&&<button disabled={savingPlanId===row.manager_id} onClick={()=>savePlan(row)} className="px-3 py-1 bg-blue-600 rounded disabled:opacity-50">{savingPlanId===row.manager_id?'Сохранение...':'Сохранить'}</button>}</td></tr>})}</tbody></table></div>
       </div>
+
+      <div>
+        <div className="flex items-end justify-between gap-4 mb-3"><div><h2 className="text-lg font-semibold text-slate-200">Дневная активность менеджеров</h2><p className="text-xs text-slate-500">Факт за выбранную дату; дневные записи суммируются в месячном KPI</p></div><input type="date" value={activityDate} onChange={e=>setActivityDate(e.target.value)} className="px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg" /></div>
+        <div className="card p-0 overflow-x-auto"><table className="w-full min-w-[950px] text-sm"><thead className="bg-slate-800/60"><tr><th className="px-4 py-3 text-left">Менеджер</th><th className="px-4 py-3">Звонки</th><th className="px-4 py-3">Дозвоны</th><th className="px-4 py-3">Квалифицированные лиды</th><th className="px-4 py-3">Назначенные встречи</th><th></th></tr></thead><tbody>{dailyActivities.map(row=>{const editable=isManager||can('managers','write');const activityInput=(field:'calls'|'followups'|'qualified_leads'|'scheduled_meetings',value:number)=><input disabled={!editable} type="number" min="0" step="1" value={value} onChange={e=>changeDailyActivity(row.manager_id,field,normalizeIntegerInput(e.currentTarget))} className="w-24 px-2 py-1 bg-slate-800 rounded disabled:opacity-60" />;return <tr key={row.manager_id} className="border-t border-slate-800"><td className="px-4 py-3 font-medium">{row.name}</td><td className="px-4 py-3 text-center">{activityInput('calls',row.calls)}</td><td className="px-4 py-3 text-center">{activityInput('followups',row.followups)}</td><td className="px-4 py-3 text-center">{activityInput('qualified_leads',row.qualified_leads)}</td><td className="px-4 py-3 text-center">{activityInput('scheduled_meetings',row.scheduled_meetings)}</td><td className="px-4 py-3">{editable&&<button disabled={savingActivityId===row.manager_id} onClick={()=>saveDailyActivity(row)} className="px-3 py-1 bg-blue-600 rounded disabled:opacity-50">{savingActivityId===row.manager_id?'Сохранение...':'Сохранить день'}</button>}</td></tr>})}</tbody></table></div>
+      </div>
+
+      {canEditKPIWeights && kpiWeights && <div className="card space-y-4">
+        <div><h2 className="text-lg font-semibold text-slate-200">Веса KPI</h2><p className="text-xs text-slate-500 mt-1">Доступно владельцу, администратору и директору. Сумма весов должна быть 100%; KPI без заданного плана в процент не входят.</p></div>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {([
+            ['revenue','Продажи'],
+            ['new_leads','Новые лиды'],
+            ['deals','Сделки'],
+            ['calls','Звонки'],
+            ['followups','Дозвоны'],
+            ['qualified_leads','Квалифицированные лиды'],
+            ['scheduled_meetings','Назначенные встречи'],
+            ['successful_meetings','Успешные встречи'],
+          ] as Array<[keyof ManagerKPIWeights,string]>).map(([key,label])=><label key={key} className="text-sm text-slate-300">{label}, %<input type="number" min="0" max="100" step="0.5" value={kpiWeights[key]} onChange={e=>changeKPIWeight(key,normalizeIntegerInput(e.currentTarget))} className="mt-1 w-full px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg" /></label>)}
+        </div>
+        <div className="flex items-center gap-3"><button disabled={savingWeights} onClick={saveKPIWeights} className="px-4 py-2 bg-blue-600 rounded-lg disabled:opacity-50">{savingWeights?'Сохранение...':'Сохранить веса'}</button><span className={`text-sm ${Math.abs(Object.values(kpiWeights).reduce((sum,weight)=>sum+weight,0)-100)<=0.01?'text-emerald-300':'text-amber-300'}`}>Итого: {Object.values(kpiWeights).reduce((sum,weight)=>sum+weight,0).toFixed(1)}%</span></div>
+      </div>}
 
     </div>
   );

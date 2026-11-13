@@ -60,10 +60,47 @@ export interface ManagerNotification {
   created_at: string;
 }
 export interface ManagerMonthlyPlan {
-  manager_id:number; name:string; month:string;
-  planned_revenue:number; actual_revenue:number;
-  planned_clients:number; actual_clients:number;
-  planned_sales:number; actual_sales:number;
+  manager_id: number;
+  name: string;
+  month: string;
+  planned_revenue: number;
+  actual_revenue: number;
+  planned_clients: number;
+  actual_clients: number;
+  planned_sales: number;
+  actual_sales: number;
+  planned_daily_calls: number;
+  actual_calls: number;
+  planned_daily_followups: number;
+  actual_followups: number;
+  planned_daily_qualified_leads: number;
+  actual_qualified_leads: number;
+  planned_daily_meetings: number;
+  actual_meetings: number;
+  planned_weekly_successful_meetings: number;
+  actual_successful_meetings: number;
+  completion_percent: number;
+}
+
+export interface ManagerDailyActivity {
+  manager_id: number;
+  name: string;
+  date: string;
+  calls: number;
+  followups: number;
+  qualified_leads: number;
+  scheduled_meetings: number;
+}
+
+export interface ManagerKPIWeights {
+  revenue: number;
+  new_leads: number;
+  deals: number;
+  calls: number;
+  followups: number;
+  qualified_leads: number;
+  scheduled_meetings: number;
+  successful_meetings: number;
 }
 
 class ManagersApiClient {
@@ -118,8 +155,37 @@ class ManagersApiClient {
     const response=await this.client.get<ManagerMonthlyPlan[]>('/plans',{params:{month}});
     return response.data||[];
   }
-  async updateMonthlyPlan(managerId:number,data:{month:string;planned_revenue:number;planned_clients:number;planned_sales:number}):Promise<void> {
+  async updateMonthlyPlan(managerId: number, data: {
+    month: string;
+    planned_revenue: number;
+    planned_clients: number;
+    planned_sales: number;
+    planned_daily_calls: number;
+    planned_daily_followups: number;
+    planned_daily_qualified_leads: number;
+    planned_daily_meetings: number;
+    planned_weekly_successful_meetings: number;
+    actual_successful_meetings: number;
+  }): Promise<void> {
     await this.client.put(`/plans/${managerId}`,data);
+  }
+
+  async getDailyActivity(date: string): Promise<ManagerDailyActivity[]> {
+    const response = await this.client.get<ManagerDailyActivity[]>('/activity', { params: { date } });
+    return response.data || [];
+  }
+
+  async saveDailyActivity(managerId: number, data: Omit<ManagerDailyActivity, 'manager_id' | 'name'>): Promise<void> {
+    await this.client.put(`/activity/${managerId}`, data);
+  }
+
+  async getKPIWeights(): Promise<ManagerKPIWeights> {
+    const response = await this.client.get<ManagerKPIWeights>('/plan-weights');
+    return response.data;
+  }
+
+  async updateKPIWeights(weights: ManagerKPIWeights): Promise<void> {
+    await this.client.put('/plan-weights', weights);
   }
 }
 

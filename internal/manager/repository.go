@@ -22,6 +22,10 @@ type Repository interface {
 	ResolveByLoginUser(ctx context.Context, userID, loginUserID int) (*Manager, error)
 	GetMonthlyPlans(ctx context.Context, userID int, managerID *int, month time.Time) ([]*MonthlyPlan, error)
 	UpsertMonthlyPlan(ctx context.Context, userID, managerID int, req *UpdateMonthlyPlanRequest) error
+	GetDailyActivities(ctx context.Context, userID int, managerID *int, date time.Time) ([]*DailyActivity, error)
+	UpsertDailyActivity(ctx context.Context, userID, managerID int, req *UpsertDailyActivityRequest) error
+	GetKPIWeights(ctx context.Context, userID int) (*ManagerKPIWeights, error)
+	UpdateKPIWeights(ctx context.Context, userID int, weights *ManagerKPIWeights) error
 }
 
 func (r *repository) GetMonthlyPlans(ctx context.Context, userID int, managerID *int, month time.Time) ([]*MonthlyPlan, error) {
@@ -35,7 +39,16 @@ func (r *repository) GetMonthlyPlans(ctx context.Context, userID int, managerID 
 		  AND c.created_at >= $2::date AND c.created_at < ($2::date+INTERVAL '1 month')),
 		COALESCE(p.planned_sales,0),
 		(SELECT COUNT(*) FROM clients c WHERE c.responsible_manager_id=m.id AND c.user_id=m.user_id
-		  AND c.completed_at >= $2::date AND c.completed_at < ($2::date+INTERVAL '1 month'))
+		  AND c.completed_at >= $2::date AND c.completed_at < ($2::date+INTERVAL '1 month')),
+		COALESCE(p.planned_daily_calls,0),
+		COALESCE((SELECT SUM(a.calls) FROM manager_daily_activity a WHERE a.manager_id=m.id AND a.user_id=m.user_id AND a.activity_date >= $2::date AND a.activity_date < ($2::date+INTERVAL '1 month')),0),
+		COALESCE(p.planned_daily_followups,0),
+		COALESCE((SELECT SUM(a.followups) FROM manager_daily_activity a WHERE a.manager_id=m.id AND a.user_id=m.user_id AND a.activity_date >= $2::date AND a.activity_date < ($2::date+INTERVAL '1 month')),0),
+		COALESCE(p.planned_daily_qualified_leads,0),
+		COALESCE((SELECT SUM(a.qualified_leads) FROM manager_daily_activity a WHERE a.manager_id=m.id AND a.user_id=m.user_id AND a.activity_date >= $2::date AND a.activity_date < ($2::date+INTERVAL '1 month')),0),
+		COALESCE(p.planned_daily_meetings,0),
+		COALESCE((SELECT SUM(a.scheduled_meetings) FROM manager_daily_activity a WHERE a.manager_id=m.id AND a.user_id=m.user_id AND a.activity_date >= $2::date AND a.activity_date < ($2::date+INTERVAL '1 month')),0),
+		COALESCE(p.planned_weekly_successful_meetings,0),COALESCE(p.actual_successful_meetings,0)
 		FROM managers m LEFT JOIN manager_monthly_plans p
 		  ON p.manager_id=m.id AND p.user_id=m.user_id AND p.month=$2::date
 		WHERE m.user_id=$1 AND m.is_active=TRUE`
@@ -53,7 +66,14 @@ func (r *repository) GetMonthlyPlans(ctx context.Context, userID int, managerID 
 	result := make([]*MonthlyPlan, 0)
 	for rows.Next() {
 		item := &MonthlyPlan{}
-		if err := rows.Scan(&item.ManagerID, &item.Name, &item.Month, &item.PlannedRevenue, &item.ActualRevenue, &item.PlannedClients, &item.ActualClients, &item.PlannedSales, &item.ActualSales); err != nil {
+		if err := rows.Scan(
+			&item.ManagerID, &item.Name, &item.Month, &item.PlannedRevenue, &item.ActualRevenue,
+			&item.PlannedClients, &item.ActualClients, &item.PlannedSales, &item.ActualSales,
+			&item.PlannedDailyCalls, &item.ActualCalls, &item.PlannedDailyFollowups, &item.ActualFollowups,
+			&item.PlannedDailyQualifiedLeads, &item.ActualQualifiedLeads,
+			&item.PlannedDailyMeetings, &item.ActualMeetings,
+			&item.PlannedWeeklySuccessfulMeetings, &item.ActualSuccessfulMeetings,
+		); err != nil {
 			return nil, err
 		}
 		result = append(result, item)
@@ -66,16 +86,157 @@ func (r *repository) UpsertMonthlyPlan(ctx context.Context, userID, managerID in
 	if err != nil {
 		return fmt.Errorf("month must be YYYY-MM")
 	}
-	result, err := r.db.Exec(ctx, `INSERT INTO manager_monthly_plans(user_id,manager_id,month,planned_revenue,planned_clients,planned_sales)
-		SELECT $1,m.id,$3,$4,$5,$6 FROM managers m WHERE m.id=$2 AND m.user_id=$1
+	result, err := r.db.Exec(ctx, `INSERT INTO manager_monthly_plans(
+		user_id,manager_id,month,planned_revenue,planned_clients,planned_sales,
+		planned_daily_calls,planned_daily_followups,
+		planned_daily_qualified_leads,planned_daily_meetings,
+		planned_weekly_successful_meetings,actual_successful_meetings)
+		SELECT $1,m.id,$3,$4,$5,$6,COALESCE($7,0),COALESCE($8,0),COALESCE($9,0),COALESCE($10,0),
+		  COALESCE($11,0),COALESCE($12,0)
+		FROM managers m WHERE m.id=$2 AND m.user_id=$1
 		ON CONFLICT(user_id,manager_id,month) DO UPDATE SET planned_revenue=EXCLUDED.planned_revenue,
-		planned_clients=EXCLUDED.planned_clients,planned_sales=EXCLUDED.planned_sales,updated_at=NOW()`,
-		userID, managerID, month, req.PlannedRevenue, req.PlannedClients, req.PlannedSales)
+		planned_clients=EXCLUDED.planned_clients,planned_sales=EXCLUDED.planned_sales,
+		planned_daily_calls=CASE WHEN $7::int IS NULL THEN manager_monthly_plans.planned_daily_calls ELSE EXCLUDED.planned_daily_calls END,
+		planned_daily_followups=CASE WHEN $8::int IS NULL THEN manager_monthly_plans.planned_daily_followups ELSE EXCLUDED.planned_daily_followups END,
+		planned_daily_qualified_leads=CASE WHEN $9::int IS NULL THEN manager_monthly_plans.planned_daily_qualified_leads ELSE EXCLUDED.planned_daily_qualified_leads END,
+		planned_daily_meetings=CASE WHEN $10::int IS NULL THEN manager_monthly_plans.planned_daily_meetings ELSE EXCLUDED.planned_daily_meetings END,
+		planned_weekly_successful_meetings=CASE WHEN $11::int IS NULL THEN manager_monthly_plans.planned_weekly_successful_meetings ELSE EXCLUDED.planned_weekly_successful_meetings END,
+		actual_successful_meetings=CASE WHEN $12::int IS NULL THEN manager_monthly_plans.actual_successful_meetings ELSE EXCLUDED.actual_successful_meetings END,
+		updated_at=NOW()`,
+		userID, managerID, month, req.PlannedRevenue, req.PlannedClients, req.PlannedSales,
+		req.PlannedDailyCalls, req.PlannedDailyFollowups, req.PlannedDailyQualifiedLeads, req.PlannedDailyMeetings,
+		req.PlannedWeeklySuccessfulMeetings, req.ActualSuccessfulMeetings)
 	if err != nil {
 		return err
 	}
 	if result.RowsAffected() == 0 {
 		return fmt.Errorf("manager not found")
+	}
+	return nil
+}
+
+func (r *repository) GetDailyActivities(ctx context.Context, userID int, managerID *int, date time.Time) ([]*DailyActivity, error) {
+	query := `SELECT m.id,m.name,to_char($2::date,'YYYY-MM-DD'),
+		COALESCE(a.calls,0),COALESCE(a.followups,0),COALESCE(a.qualified_leads,0),COALESCE(a.scheduled_meetings,0)
+		FROM managers m LEFT JOIN manager_daily_activity a
+		  ON a.manager_id=m.id AND a.user_id=m.user_id AND a.activity_date=$2::date
+		WHERE m.user_id=$1 AND m.is_active=TRUE`
+	args := []interface{}{userID, date}
+	if managerID != nil {
+		query += " AND m.id=$3"
+		args = append(args, *managerID)
+	}
+	query += " ORDER BY m.name"
+	rows, err := r.db.Query(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("get manager daily activity: %w", err)
+	}
+	defer rows.Close()
+	result := make([]*DailyActivity, 0)
+	for rows.Next() {
+		item := &DailyActivity{}
+		if err := rows.Scan(&item.ManagerID, &item.Name, &item.Date, &item.Calls, &item.Followups, &item.QualifiedLeads, &item.ScheduledMeetings); err != nil {
+			return nil, err
+		}
+		result = append(result, item)
+	}
+	return result, rows.Err()
+}
+
+func (r *repository) UpsertDailyActivity(ctx context.Context, userID, managerID int, req *UpsertDailyActivityRequest) error {
+	date, err := time.Parse("2006-01-02", req.Date)
+	if err != nil {
+		return fmt.Errorf("date must be YYYY-MM-DD")
+	}
+	result, err := r.db.Exec(ctx, `INSERT INTO manager_daily_activity(
+		user_id,manager_id,activity_date,calls,followups,qualified_leads,scheduled_meetings)
+		SELECT $1,m.id,$3,$4,$5,$6,$7 FROM managers m WHERE m.id=$2 AND m.user_id=$1
+		ON CONFLICT(user_id,manager_id,activity_date) DO UPDATE SET
+		calls=EXCLUDED.calls,followups=EXCLUDED.followups,qualified_leads=EXCLUDED.qualified_leads,
+		scheduled_meetings=EXCLUDED.scheduled_meetings,updated_at=NOW()`,
+		userID, managerID, date, req.Calls, req.Followups, req.QualifiedLeads, req.ScheduledMeetings)
+	if err != nil {
+		return fmt.Errorf("save manager daily activity: %w", err)
+	}
+	if result.RowsAffected() == 0 {
+		return fmt.Errorf("manager not found")
+	}
+	return nil
+}
+
+func (r *repository) GetKPIWeights(ctx context.Context, userID int) (*ManagerKPIWeights, error) {
+	if _, err := r.db.Exec(ctx, `INSERT INTO manager_kpi_weights(user_id,metric_key,weight) VALUES
+		($1,'revenue',12.5),($1,'new_leads',12.5),($1,'deals',12.5),($1,'calls',12.5),
+		($1,'followups',12.5),($1,'qualified_leads',12.5),($1,'scheduled_meetings',12.5),($1,'successful_meetings',12.5)
+		ON CONFLICT(user_id,metric_key) DO NOTHING`, userID); err != nil {
+		return nil, fmt.Errorf("initialize manager KPI weights: %w", err)
+	}
+
+	weights := &ManagerKPIWeights{}
+	rows, err := r.db.Query(ctx, `SELECT metric_key,weight FROM manager_kpi_weights WHERE user_id=$1`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("get manager KPI weights: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key string
+		var weight float64
+		if err := rows.Scan(&key, &weight); err != nil {
+			return nil, err
+		}
+		switch key {
+		case "revenue":
+			weights.Revenue = weight
+		case "new_leads":
+			weights.NewLeads = weight
+		case "deals":
+			weights.Deals = weight
+		case "calls":
+			weights.Calls = weight
+		case "followups":
+			weights.Followups = weight
+		case "qualified_leads":
+			weights.QualifiedLeads = weight
+		case "scheduled_meetings":
+			weights.ScheduledMeetings = weight
+		case "successful_meetings":
+			weights.SuccessfulMeetings = weight
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return weights, nil
+}
+
+func (r *repository) UpdateKPIWeights(ctx context.Context, userID int, weights *ManagerKPIWeights) error {
+	values := []struct {
+		key    string
+		weight float64
+	}{
+		{"revenue", weights.Revenue},
+		{"new_leads", weights.NewLeads},
+		{"deals", weights.Deals},
+		{"calls", weights.Calls},
+		{"followups", weights.Followups},
+		{"qualified_leads", weights.QualifiedLeads},
+		{"scheduled_meetings", weights.ScheduledMeetings},
+		{"successful_meetings", weights.SuccessfulMeetings},
+	}
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin manager KPI weights update: %w", err)
+	}
+	defer tx.Rollback(ctx)
+	for _, value := range values {
+		if _, err := tx.Exec(ctx, `INSERT INTO manager_kpi_weights(user_id,metric_key,weight) VALUES($1,$2,$3)
+			ON CONFLICT(user_id,metric_key) DO UPDATE SET weight=EXCLUDED.weight,updated_at=NOW()`,
+			userID, value.key, value.weight); err != nil {
+			return fmt.Errorf("update manager KPI weight %s: %w", value.key, err)
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit manager KPI weights: %w", err)
 	}
 	return nil
 }

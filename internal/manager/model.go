@@ -70,20 +70,66 @@ type Notification struct {
 }
 
 type MonthlyPlan struct {
-	ManagerID      int     `json:"manager_id"`
-	Name           string  `json:"name"`
-	Month          string  `json:"month"`
-	PlannedRevenue float64 `json:"planned_revenue"`
-	ActualRevenue  float64 `json:"actual_revenue"`
-	PlannedClients int     `json:"planned_clients"`
-	ActualClients  int     `json:"actual_clients"`
-	PlannedSales   int     `json:"planned_sales"`
-	ActualSales    int     `json:"actual_sales"`
+	ManagerID                       int     `json:"manager_id"`
+	Name                            string  `json:"name"`
+	Month                           string  `json:"month"`
+	PlannedRevenue                  float64 `json:"planned_revenue"`
+	ActualRevenue                   float64 `json:"actual_revenue"`
+	PlannedClients                  int     `json:"planned_clients"`
+	ActualClients                   int     `json:"actual_clients"`
+	PlannedSales                    int     `json:"planned_sales"`
+	ActualSales                     int     `json:"actual_sales"`
+	PlannedDailyCalls               int     `json:"planned_daily_calls"`
+	ActualCalls                     int     `json:"actual_calls"`
+	PlannedDailyFollowups           int     `json:"planned_daily_followups"`
+	ActualFollowups                 int     `json:"actual_followups"`
+	PlannedDailyQualifiedLeads      int     `json:"planned_daily_qualified_leads"`
+	ActualQualifiedLeads            int     `json:"actual_qualified_leads"`
+	PlannedDailyMeetings            int     `json:"planned_daily_meetings"`
+	ActualMeetings                  int     `json:"actual_meetings"`
+	PlannedWeeklySuccessfulMeetings int     `json:"planned_weekly_successful_meetings"`
+	ActualSuccessfulMeetings        int     `json:"actual_successful_meetings"`
+	CompletionPercent               float64 `json:"completion_percent"`
 }
 
 type UpdateMonthlyPlanRequest struct {
-	Month          string  `json:"month"`
-	PlannedRevenue float64 `json:"planned_revenue"`
-	PlannedClients int     `json:"planned_clients"`
-	PlannedSales   int     `json:"planned_sales"`
+	Month                           string  `json:"month"`
+	PlannedRevenue                  float64 `json:"planned_revenue"`
+	PlannedClients                  int     `json:"planned_clients"`
+	PlannedSales                    int     `json:"planned_sales"`
+	PlannedDailyCalls               *int    `json:"planned_daily_calls"`
+	PlannedDailyFollowups           *int    `json:"planned_daily_followups"`
+	PlannedDailyQualifiedLeads      *int    `json:"planned_daily_qualified_leads"`
+	PlannedDailyMeetings            *int    `json:"planned_daily_meetings"`
+	PlannedWeeklySuccessfulMeetings *int    `json:"planned_weekly_successful_meetings"`
+	ActualSuccessfulMeetings        *int    `json:"actual_successful_meetings"`
+}
+
+type DailyActivity struct {
+	ManagerID         int    `json:"manager_id"`
+	Name              string `json:"name"`
+	Date              string `json:"date"`
+	Calls             int    `json:"calls"`
+	Followups         int    `json:"followups"`
+	QualifiedLeads    int    `json:"qualified_leads"`
+	ScheduledMeetings int    `json:"scheduled_meetings"`
+}
+
+type UpsertDailyActivityRequest struct {
+	Date              string `json:"date"`
+	Calls             int    `json:"calls"`
+	Followups         int    `json:"followups"`
+	QualifiedLeads    int    `json:"qualified_leads"`
+	ScheduledMeetings int    `json:"scheduled_meetings"`
+}
+
+type ManagerKPIWeights struct {
+	Revenue            float64 `json:"revenue"`
+	NewLeads           float64 `json:"new_leads"`
+	Deals              float64 `json:"deals"`
+	Calls              float64 `json:"calls"`
+	Followups          float64 `json:"followups"`
+	QualifiedLeads     float64 `json:"qualified_leads"`
+	ScheduledMeetings  float64 `json:"scheduled_meetings"`
+	SuccessfulMeetings float64 `json:"successful_meetings"`
 }

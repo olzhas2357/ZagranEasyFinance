@@ -53,3 +53,17 @@ func TestCanEditManagerCommission(t *testing.T) {
 		}
 	}
 }
+
+func TestCanEditManagerKPIWeights(t *testing.T) {
+	for _, role := range []string{"owner", "admin", "director"} {
+		if !CanEditManagerKPIWeights(role) {
+			t.Fatalf("expected %q to edit manager KPI weights", role)
+		}
+
+	}
+	for _, role := range []string{"operations_director", "sales_head", "manager", "accountant", "viewer"} {
+		if CanEditManagerKPIWeights(role) {
+			t.Fatalf("did not expect %q to edit manager KPI weights", role)
+		}
+	}
+}
