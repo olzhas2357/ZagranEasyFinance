@@ -92,7 +92,7 @@ export function ManagersPage() {
     try {
       await managersApi.saveDailyActivity(row.manager_id,{
         date:activityDate,
-        ...(canAssignNewLeads ? {new_leads:row.new_leads} : {}),
+        ...(canAssignNewLeads || isManager ? {new_leads:row.new_leads} : {}),
         processed_leads:row.processed_leads,
         unprocessed_leads:row.unprocessed_leads,
         calls:row.calls,
@@ -200,7 +200,7 @@ export function ManagersPage() {
         <div className="flex items-end justify-between gap-4 mb-3">
           <div>
             <h2 className="text-lg font-semibold text-slate-200">План-контроль менеджеров</h2>
-            <p className="text-xs text-slate-500">Минимальные нормативы задаёт руководитель. Дневные показатели сравниваются с фактом за выбранный день; оплаты и подписанные договоры — за месяц.</p>
+            <p className="text-xs text-slate-500">Минимальные нормативы задаёт руководитель. Звонки, встречи и оплаты показываются за выбранный день; продажи и количество сделок — за месяц.</p>
           </div>
           <div className="flex items-center gap-2">
             <label className="text-xs text-slate-400">Месяц <input type="month" value={planMonth} onChange={e=>setPlanMonth(e.target.value)} className="ml-1 px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg" /></label>
@@ -209,18 +209,22 @@ export function ManagersPage() {
         </div>
         <p className="text-xs text-slate-500 mb-3">Факт за день: {new Date(`${activityDate}T00:00:00`).toLocaleDateString('ru-RU')}.</p>
         <div className="card p-0 overflow-x-auto">
-          <table className="w-full min-w-[2400px] text-sm">
+          <table className="w-full min-w-[3000px] text-sm">
             <thead className="bg-slate-800/60">
               <tr>
                 <th className="px-4 py-3 text-left">Менеджер</th>
-                <th className="px-4 py-3">Фактические оплаты месяца: минимум / факт</th>
-                <th className="px-4 py-3">Звонки: минимум / факт за день</th>
-                <th className="px-4 py-3">Дозвоны: минимум / факт за день</th>
-                <th className="px-4 py-3">Квалифицированные лиды: минимум / факт за день</th>
-                <th className="px-4 py-3">Назначенные консультации: минимум / факт за день</th>
-                <th className="px-4 py-3">Проведённые консультации: минимум / факт за день</th>
+                <th className="px-4 py-3">Минимальный план продаж за месяц (деньги в кассе)</th>
+                <th className="px-4 py-3">Минимальный план звонков за день</th>
+                <th className="px-4 py-3">Минимальный план дозвонов за день</th>
+                <th className="px-4 py-3">Минимальный план квалифицированных лидов за день</th>
+                <th className="px-4 py-3">Минимальный план назначенных консультаций за день</th>
+                <th className="px-4 py-3">Минимальный план проведённых консультаций за день</th>
+                <th className="px-4 py-3">Сделки с предоплатой за день</th>
+                <th className="px-4 py-3">Сумма полученных предоплат за день</th>
+                <th className="px-4 py-3">Сделки с полной оплатой за день</th>
+                <th className="px-4 py-3">Сумма полученных полных оплат за день</th>
+                <th className="px-4 py-3">Минимальный план количества сделок за месяц</th>
                 <th className="px-4 py-3">Выполнение месячного KPI</th>
-                <th className="px-4 py-3">Подписанные договоры: минимум / факт за месяц</th>
                 <th></th>
               </tr>
             </thead>
@@ -248,8 +252,12 @@ export function ManagersPage() {
                     <td className="px-4 py-3 text-center">{goalInput('planned_daily_qualified_leads', row.planned_daily_qualified_leads)} / {activity?.qualified_leads ?? 0}</td>
                     <td className="px-4 py-3 text-center">{goalInput('planned_daily_meetings', row.planned_daily_meetings)} / {activity?.scheduled_meetings ?? 0}</td>
                     <td className="px-4 py-3 text-center">{goalInput('planned_daily_successful_meetings', row.planned_daily_successful_meetings)} / {activity?.successful_meetings ?? 0}</td>
-                    <td className={`px-4 py-3 text-center font-semibold ${row.completion_percent >= 100 ? 'text-emerald-300' : row.completion_percent >= 80 ? 'text-amber-300' : 'text-rose-300'}`}>{row.completion_percent.toFixed(0)}%</td>
+                    <td className="px-4 py-3 text-center">{activity?.deals_with_prepayment ?? 0}</td>
+                    <td className="px-4 py-3 text-center text-blue-300">{formatCurrency(activity?.prepayment_amount ?? 0)}</td>
+                    <td className="px-4 py-3 text-center">{activity?.fully_paid_deals ?? 0}</td>
+                    <td className="px-4 py-3 text-center text-emerald-300">{formatCurrency(activity?.full_payment_amount ?? 0)}</td>
                     <td className="px-4 py-3 text-center">{goalInput('planned_sales', row.planned_sales)} / {row.actual_sales}</td>
+                    <td className={`px-4 py-3 text-center font-semibold ${row.completion_percent >= 100 ? 'text-emerald-300' : row.completion_percent >= 80 ? 'text-amber-300' : 'text-rose-300'}`}>{row.completion_percent.toFixed(0)}%</td>
                     <td className="px-4 py-3">{editable && <button disabled={savingPlanId === row.manager_id} onClick={() => savePlan(row)} className="px-3 py-1 bg-blue-600 rounded disabled:opacity-50">{savingPlanId === row.manager_id ? 'Сохранение...' : 'Сохранить'}</button>}</td>
                   </tr>
                 );
@@ -260,8 +268,41 @@ export function ManagersPage() {
       </div>
 
       <div>
-        <div className="flex items-end justify-between gap-4 mb-3"><div><h2 className="text-lg font-semibold text-slate-200">Дневная активность менеджеров</h2><p className="text-xs text-slate-500">Факт за выбранную дату; дневные записи суммируются в месячном KPI</p></div></div>
-        <div className="card p-0 overflow-x-auto"><table className="w-full min-w-[1900px] text-sm"><thead className="bg-slate-800/60"><tr><th className="px-4 py-3 text-left">Менеджер</th><th className="px-4 py-3">Передано менеджеру за день (директор/ответственный)</th><th className="px-4 py-3">Обработанные лиды</th><th className="px-4 py-3">Необработанные лиды</th><th className="px-4 py-3">Звонки</th><th className="px-4 py-3">Дозвоны</th><th className="px-4 py-3">Квалифицированные лиды</th><th className="px-4 py-3">Назначенные консультации</th><th className="px-4 py-3">Проведённые консультации</th><th className="px-4 py-3">Сделки с предоплатой</th><th className="px-4 py-3">Сумма предоплат</th><th className="px-4 py-3">Сделки с полной оплатой</th><th className="px-4 py-3">Сумма полных оплат</th><th></th></tr></thead><tbody>{dailyActivities.map(row=>{const editable=isManager||can('managers','write');const activityInput=(field:'new_leads'|'processed_leads'|'unprocessed_leads'|'calls'|'followups'|'qualified_leads'|'scheduled_meetings'|'successful_meetings',value:number)=><input disabled={field==='new_leads'?!canAssignNewLeads:!editable} type="number" min="0" step="1" value={value} onChange={e=>changeDailyActivity(row.manager_id,field,normalizeIntegerInput(e.currentTarget))} className="w-24 px-2 py-1 bg-slate-800 rounded disabled:opacity-60" />;return <tr key={row.manager_id} className="border-t border-slate-800"><td className="px-4 py-3 font-medium">{row.name}</td><td className="px-4 py-3 text-center">{activityInput('new_leads',row.new_leads)}</td><td className="px-4 py-3 text-center">{activityInput('processed_leads',row.processed_leads)}</td><td className="px-4 py-3 text-center">{activityInput('unprocessed_leads',row.unprocessed_leads)}</td><td className="px-4 py-3 text-center">{activityInput('calls',row.calls)}</td><td className="px-4 py-3 text-center">{activityInput('followups',row.followups)}</td><td className="px-4 py-3 text-center">{activityInput('qualified_leads',row.qualified_leads)}</td><td className="px-4 py-3 text-center">{activityInput('scheduled_meetings',row.scheduled_meetings)}</td><td className="px-4 py-3 text-center">{activityInput('successful_meetings',row.successful_meetings)}</td><td className="px-4 py-3 text-center">{row.deals_with_prepayment}</td><td className="px-4 py-3 text-center text-blue-300">{formatCurrency(row.prepayment_amount)}</td><td className="px-4 py-3 text-center">{row.fully_paid_deals}</td><td className="px-4 py-3 text-center text-emerald-300">{formatCurrency(row.full_payment_amount)}</td><td className="px-4 py-3">{editable&&<button disabled={savingActivityId===row.manager_id} onClick={()=>saveDailyActivity(row)} className="px-3 py-1 bg-blue-600 rounded disabled:opacity-50">{savingActivityId===row.manager_id?'Сохранение...':'Сохранить день'}</button>}</td></tr>})}</tbody></table></div>
+        <div className="flex items-end justify-between gap-4 mb-3"><div><h2 className="text-lg font-semibold text-slate-200">Дневная активность менеджеров</h2><p className="text-xs text-slate-500">Факт за выбранную дату; дневные записи суммируются в месячном KPI. Новые лиды указываются общим числом за день, включая заявки с сайта.</p></div></div>
+        <div className="card p-0 overflow-x-auto"><table className="w-full min-w-[1900px] text-sm">
+          <thead className="bg-slate-800/60"><tr>
+            <th className="px-4 py-3 text-left">Менеджер</th>
+        <th className="px-4 py-3">Новые лиды за день (всего, включая сайт)</th>
+        <th className="px-4 py-3">Обработанные лиды за день</th>
+        <th className="px-4 py-3">Необработанные лиды за день</th>
+        <th className="px-4 py-3">Звонки за день</th>
+        <th className="px-4 py-3">Дозвоны за день</th>
+        <th className="px-4 py-3">Квалифицированные лиды за день</th>
+        <th className="px-4 py-3">Назначенные консультации за день</th>
+        <th className="px-4 py-3">Проведённые консультации за день</th>
+        <th className="px-4 py-3">Сделки с предоплатой за день</th>
+        <th className="px-4 py-3">Сумма предоплат за день</th>
+        <th className="px-4 py-3">Сделки с полной оплатой за день</th>
+        <th className="px-4 py-3">Сумма полученных полных оплат за день</th>
+        <th></th>
+        </tr>
+        </thead>
+        <tbody>{dailyActivities.map(row=>{const editable=isManager||can('managers','write');const activityInput=(field:'new_leads'|'processed_leads'|'unprocessed_leads'|'calls'|'followups'|'qualified_leads'|'scheduled_meetings'|'successful_meetings',value:number)=><input disabled={field==='new_leads'?!(canAssignNewLeads||isManager):!editable} type="number" min="0" step="1" value={value} onChange={e=>changeDailyActivity(row.manager_id,field,normalizeIntegerInput(e.currentTarget))} className="w-24 px-2 py-1 bg-slate-800 rounded disabled:opacity-60" />;
+        return <tr key={row.manager_id} className="border-t border-slate-800">
+        <td className="px-4 py-3 font-medium">{row.name}</td>
+        <td className="px-4 py-3 text-center">{activityInput('new_leads',row.new_leads)}</td>
+        <td className="px-4 py-3 text-center">{activityInput('processed_leads',row.processed_leads)}</td>
+        <td className="px-4 py-3 text-center">{activityInput('unprocessed_leads',row.unprocessed_leads)}</td>
+        <td className="px-4 py-3 text-center">{activityInput('calls',row.calls)}</td>
+        <td className="px-4 py-3 text-center">{activityInput('followups',row.followups)}</td>
+        <td className="px-4 py-3 text-center">{activityInput('qualified_leads',row.qualified_leads)}</td>
+        <td className="px-4 py-3 text-center">{activityInput('scheduled_meetings',row.scheduled_meetings)}</td>
+        <td className="px-4 py-3 text-center">{activityInput('successful_meetings',row.successful_meetings)}</td>
+        <td className="px-4 py-3 text-center">{row.deals_with_prepayment}</td>
+        <td className="px-4 py-3 text-center text-blue-300">{formatCurrency(row.prepayment_amount)}</td>
+        <td className="px-4 py-3 text-center">{row.fully_paid_deals}</td>
+        <td className="px-4 py-3 text-center text-emerald-300">{formatCurrency(row.full_payment_amount)}</td>
+        <td className="px-4 py-3">{editable&&<button disabled={savingActivityId===row.manager_id} onClick={()=>saveDailyActivity(row)} className="px-3 py-1 bg-blue-600 rounded disabled:opacity-50">{savingActivityId===row.manager_id?'Сохранение...':'Сохранить день'}</button>}</td></tr>})}</tbody></table></div>
       </div>
 
       {canEditKPIWeights && kpiWeights && <div className="card space-y-4">

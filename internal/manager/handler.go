@@ -108,7 +108,8 @@ func (h *Handler) UpsertDailyActivity(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
 	}
-	if req.NewLeads != nil && !middleware.CanAssignManagerLeads(middleware.GetRole(r.Context())) {
+	role := middleware.GetRole(r.Context())
+	if req.NewLeads != nil && role != "manager" && !middleware.CanAssignManagerLeads(role) {
 		http.Error(w, "only a director or authorized sales lead can record assigned new leads", http.StatusForbidden)
 		return
 	}
