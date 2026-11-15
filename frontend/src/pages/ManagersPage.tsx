@@ -214,6 +214,7 @@ export function ManagersPage() {
               <tr>
                 <th className="px-4 py-3 text-left">Менеджер</th>
                 <th className="px-4 py-3">Минимальный план продаж за месяц (деньги в кассе)</th>
+                <th className="px-4 py-3">Минимальный план новых лидов за день (всего, включая сайт)</th>
                 <th className="px-4 py-3">Минимальный план звонков за день</th>
                 <th className="px-4 py-3">Минимальный план дозвонов за день</th>
                 <th className="px-4 py-3">Минимальный план квалифицированных лидов за день</th>
@@ -247,6 +248,7 @@ export function ManagersPage() {
                   <tr key={row.manager_id} className="border-t border-slate-800">
                     <td className="px-4 py-3 font-medium">{row.name}</td>
                     <td className="px-4 py-3 text-center">{goalInput('planned_revenue', row.planned_revenue, 'w-28')} / <span className="text-emerald-300">{formatCurrency(row.actual_revenue)}</span></td>
+                    <td className="px-4 py-3 text-center">{goalInput('planned_daily_new_leads', row.planned_daily_new_leads)} / {activity?.new_leads ?? 0}</td>
                     <td className="px-4 py-3 text-center">{goalInput('planned_daily_calls', row.planned_daily_calls)} / {activity?.calls ?? 0}</td>
                     <td className="px-4 py-3 text-center">{goalInput('planned_daily_followups', row.planned_daily_followups)} / {activity?.followups ?? 0}</td>
                     <td className="px-4 py-3 text-center">{goalInput('planned_daily_qualified_leads', row.planned_daily_qualified_leads)} / {activity?.qualified_leads ?? 0}</td>
